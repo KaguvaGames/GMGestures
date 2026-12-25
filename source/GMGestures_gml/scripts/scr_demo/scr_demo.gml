@@ -46,7 +46,7 @@ function demo_begin(shots, use_files = false) {
         hp: 5, hp_max: 5, shield: 0, time: 0, spawn_in: 1, rng: 12345,
         casts: 0, fizzles: 0, kills: 0, last_spell: "", last_text: "Draw a rune anywhere", last_colour: c_white,
         last_strokes: undefined, last_fade: 0, last_ok: false,
-        teaching: false, teach_count: 0, use_files: use_files, shots: shots, btn_down: false,
+        teaching: false, teach_count: 0, drawn: 0, use_files: use_files, shots: shots, btn_down: false,
         replay: undefined,
     };
     global.demo = D;
@@ -102,6 +102,7 @@ function demo_input(mx, my, pressed, time) {
     D.last_fade = 1;
     if (D.teaching) {
         gestures_add(D.rec, DEMO_MY_RUNE, strokes);
+        demo_log_drawing("teach", strokes, undefined, 0);
         D.teach_count++;
         D.last_ok = true;
         if (D.teach_count < 3) D.last_text = "Good. Draw it again (" + string(D.teach_count + 1) + " of 3)";
@@ -125,6 +126,7 @@ function demo_input(mx, my, pressed, time) {
     var t0 = get_timer(), res = gestures_recognize(D.rec, strokes), us = get_timer() - t0;
     var info = "   similarity " + string_format(res.similarity, 1, 2) + ", confidence " + string_format(res.confidence, 1, 2) + ", " + string_format(us / 1000, 1, 2) + " ms";
     D.last_ok = res.matched;
+    demo_log_drawing("cast", strokes, res, us);
     if (res.matched) {
         var sp = demo_spell_of(res.gesture);
         D.last_text = res.gesture + ": " + string_upper(sp[0]) + "!" + info;
@@ -135,6 +137,28 @@ function demo_input(mx, my, pressed, time) {
         D.last_text = "The spell fizzles (nearest: " + res.best + ")" + info;
         D.last_colour = #8a8f99;
     }
+}
+
+/// Writes each drawing down (when the demo keeps files): one JSON line in gmgestures_drawings.txt with the strokes, the
+/// answer and the time, and a line in the debug log, so a person's drawings can be read back and replayed.
+function demo_log_drawing(kind, strokes, res, us) {
+    var D = global.demo;
+    if (!D.use_files) return;
+    D.drawn++;
+    var line = { n: D.drawn, kind: kind, us: us, strokes: strokes };
+    if (res != undefined) {
+        line.gesture = res.gesture; line.best = res.best; line.second = res.second;
+        line.similarity = res.similarity; line.confidence = res.confidence; line.matched = res.matched;
+    }
+    var f = file_text_open_append("gmgestures_drawings.txt");
+    file_text_write_string(f, json_stringify(line));
+    file_text_writeln(f);
+    file_text_close(f);
+    if (res == undefined) show_debug_message("[gmgestures] DRAWN " + string(D.drawn) + " teach");
+    else show_debug_message("[gmgestures] DRAWN " + string(D.drawn) + " " + kind + " best=" + res.best + " matched="
+        + (res.matched ? "yes" : "no") + " similarity=" + string_format(res.similarity, 1, 2) + " confidence="
+        + string_format(res.confidence, 1, 2) + " us=" + string(us));
+    if (D.drawn == 20) show_debug_message("[gmgestures] HAND DONE 20 drawings");
 }
 
 function demo_spell_of(label) {

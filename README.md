@@ -65,6 +65,9 @@ how long it took.
 Press **Teach a rune**, draw a shape of your own three times, and it becomes an arcane wave. It is saved and comes back the
 next time; **Forget** removes it.
 
+The demo writes every drawing, with its strokes, the answer and the time, to `gmgestures_drawings.txt` in its save
+folder, so drawings made by people can be read back and used as tests.
+
 ## Choosing a recogniser
 
 | | Strokes in any order | Direction | Turned drawings | Speed |
@@ -117,6 +120,7 @@ Twelve checksums of the answers must be the same on every platform: all gave `9f
 | HTML5 (Edge, headless) | 465 | 0 |
 | iOS (simulator) | 465 | 0 |
 | Android (emulator) | 465 | 0 |
+| **Pixel 9 (Android phone)** | 465 | 0 |
 
 All are VM builds of GameMaker 2024.14.4.268.
 
@@ -134,7 +138,7 @@ Answers on the recordings, defaults (similarity 0.75, confidence 0.2):
 
 **The recordings are made by a program, not by people:** shapes with the wobble, uneven speed, overshoot and size changes
 of hand drawing, with a fixed seed so every platform gets the same ones (`tools/make_recordings.py`). Drawings by real
-people will be messier. **Never tried:** real phones and tablets, touch by a person, YYC builds, Firefox and Safari,
+people will be messier. **Never tried:** iPhones and tablets, drawings by a person on a phone, YYC builds, Firefox and Safari,
 consoles.
 
 ### Speed
@@ -143,6 +147,7 @@ Microseconds to recognise one drawing against the 24 built-in shapes (40 templat
 
 | | $Q mean | $Q median | $Q, direction counts | $1 | $P | adding an example |
 |---|---|---|---|---|---|---|
+| **Pixel 9 (Android phone)** | 1108 | 722 | 2374 | 359 | 35 400 | 680 |
 | HTML5 (Edge on a desktop PC) | 691 | 500 | 1986 | 220 | 26 000 | 438 |
 | macOS (Mac mini, Apple silicon) | 1212 | 706 | 5878 | 333 | 40 100 | |
 | Windows 11 (laptop, busy with other builds) | 4020 | 2725 | 5963 | 950 | 76 600 | 2084 |
@@ -151,9 +156,9 @@ Microseconds to recognise one drawing against the 24 built-in shapes (40 templat
 | Linux (virtual machine in a virtual machine) | 6005 | | | 2192 | | |
 
 The laptop and the Mac mini were busy with other builds during these runs, so their numbers (and the simulators') are
-high. The aim was under 1 ms on a phone. It is not shown yet: with $Q only desktop HTML5 is under 1 ms on average, and
-with $1 Windows, macOS, HTML5 and the iOS simulator are. No real phone was measured, and YYC builds, which run GML
-faster, were not measured either. To spend less: use $1, fewer points (`gestures_set_points(rec, 16)`: about two thirds
+high. The aim was under 1 ms on a phone. On a Pixel 9, half of the drawings take under 0.72 ms with $Q, but the mean is
+1.1 ms and the slowest tenth take over 2 ms. $1 is under 0.4 ms there, and $Q with 16 points has a mean of 0.72 ms. The
+iPhone and YYC builds, which run GML faster, have not been measured yet. To spend less: use $1, fewer points (`gestures_set_points(rec, 16)`: about two thirds
 of the time, a few more mistakes), or fewer templates. A drawing is
 recognised once, when it is finished, not every step.
 
