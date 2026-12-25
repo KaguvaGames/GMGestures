@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMGestures_capture",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMGestures_capture",
+  "parent":{"name":"GMGestures","path":"folders/GMGestures.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

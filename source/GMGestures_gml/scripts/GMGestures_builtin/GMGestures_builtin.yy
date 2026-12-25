@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMGestures_builtin",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMGestures_builtin",
+  "parent":{"name":"GMGestures","path":"folders/GMGestures.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}
