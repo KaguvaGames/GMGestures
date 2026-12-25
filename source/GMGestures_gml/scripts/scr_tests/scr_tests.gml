@@ -93,6 +93,7 @@ function test_begin() {
     test_add("$P directional", function() { test_algorithm("p_dir", GESTURES_DOLLAR_P, true, 0, false); });
     test_add("$1 turned up to 30 degrees", function() { test_algorithm("one_turn", GESTURES_DOLLAR_1, true, 30, false); });
     test_add("$Q with 16 points", function() { test_algorithm("q16", GESTURES_DOLLAR_Q, false, 0, true, 16, 0.85, 0.05); });
+    test_add("drawn by a person", test_people);
     test_add("learning from examples", test_learning);
     test_add("ranking", test_ranking);
     test_add("JSON", test_json);
@@ -186,25 +187,27 @@ function test_basics_api() {
     res = gestures_recognize(r, [[0, 0, 10, 10]]);
     test_same(res.gesture, "", "nothing to match");
     test_same(res.matched, false, "nothing matched");
-    test_same(gestures_add_builtin(r), 40, "built-in templates with their reversed twins");
-    test_same(gestures_count(r), 24, "built-in examples");
+    test_same(gestures_add_builtin(r), 48, "built-in templates with their reversed twins");
+    test_same(gestures_count(r), 28, "built-in examples");
+    test_same(gestures_count(r, "lightning"), 3, "three examples of lightning");
     test_same(array_length(gestures_labels(r)), 24, "built-in labels");
     test_same(array_length(gestures_builtin_labels()), 24, "gestures_builtin_labels");
     var labs = gestures_labels(r);
     test_same(labs[0], "circle", "first label");
     test_ok(is_array(gestures_template_strokes(r, "star")), "a template's strokes");
-    test_same(gestures_template_strokes(r, "star", 1), undefined, "no second example");
+    test_ok(is_array(gestures_template_strokes(r, "star", 1)), "a second example of star");
+    test_same(gestures_template_strokes(r, "star", 2), undefined, "no third example");
     test_same(gestures_template_strokes(r, "nope"), undefined, "no such label");
     test_same(gestures_remove(r, "circle"), 1, "removed circle");
-    test_same(gestures_count(r), 23, "one fewer");
+    test_same(gestures_count(r), 27, "one fewer");
     test_same(gestures_count(r, "circle"), 0, "no circle left");
     test_same(gestures_remove(r, "circle"), 0, "nothing more to remove");
-    test_same(gestures_add(r, "circle", gestures_template_strokes(r, "heart")), 39, "add returns the template count");
+    test_same(gestures_add(r, "circle", gestures_template_strokes(r, "heart")), 47, "add returns the template count");
     test_same(gestures_count(r, "circle"), 1, "circle back");
     gestures_clear(r);
     test_same(gestures_count(r), 0, "cleared");
     var r2 = gestures_create();
-    test_same(gestures_count(r2), 24, "built in by default");
+    test_same(gestures_count(r2), 28, "built in by default");
     test_same(r2.algorithm, GESTURES_DOLLAR_Q, "$Q by default");
     gestures_set_algorithm(r2, 99);
     test_same(r2.algorithm, GESTURES_DOLLAR_Q, "an unknown algorithm is $Q");
@@ -232,8 +235,8 @@ function test_basics_api() {
     gestures_set_threshold(rq, 0, 0);
     res = gestures_recognize(rq, scribble);
     test_same(res.gesture, res.best, "anything matches at threshold 0");
-    gestures_set_threshold(rq, 0.75, 0.2);
-    test_same(rq.min_confidence, 0.2, "confidence threshold");
+    gestures_set_threshold(rq, 0.7, 0.25);
+    test_same(rq.min_confidence, 0.25, "confidence threshold");
     gestures_set_rotation(rq, -400);
     test_same(rq.rotation, 180, "rotation kept within 180");
     gestures_set_points(rq, 3);
@@ -249,7 +252,7 @@ function test_mistakes() {
         test_same(res.gesture, "", "no match for bad strokes " + string(i));
         test_same(gestures_add(r, "bad", bad[i]), -1, "bad strokes not added " + string(i));
     }
-    test_same(gestures_count(r), 24, "nothing bad was added");
+    test_same(gestures_count(r), 28, "nothing bad was added");
     // a tap: one point. It matches nothing well, and doesn't break anything
     res = gestures_recognize(r, [[100, 100]]);
     test_ok(is_string(res.best), "a single point");
@@ -267,7 +270,7 @@ function test_mistakes() {
     test_same(gestures_from_json(r, "not json"), -1, "not JSON");
     test_same(gestures_from_json(r, "{\"templates\":5}"), -1, "not a template set");
     test_same(gestures_from_json(r, "{\"templates\":[{\"label\":\"a\"}]}"), -1, "a template without strokes");
-    test_same(gestures_count(r), 26, "bad JSON changed nothing");
+    test_same(gestures_count(r), 30, "bad JSON changed nothing");
     test_same(gestures_load(r, "no_such_file.json"), -1, "no such file");
 }
 
@@ -385,8 +388,8 @@ function test_ranking() {
 
 function test_json() {
     var r = gestures_create(), j = gestures_to_json(r), r2 = gestures_create(GESTURES_DOLLAR_Q, false);
-    test_same(gestures_from_json(r2, j), 24, "read back 24 examples");
-    test_same(gestures_count(r2), 24, "24 examples");
+    test_same(gestures_from_json(r2, j), 28, "read back 28 examples");
+    test_same(gestures_count(r2), 28, "28 examples");
     test_same(gestures_to_json(r2), j, "the same JSON again");
     test_sum("builtin_json", j);
     // a learned set with an odd label
@@ -534,6 +537,44 @@ function test_demo_spells() {
     demo_end();
 }
 
+// ---- drawings by a person ------------------------------------------------------------------------------------------
+
+/// 32 runes drawn with a finger on a phone (datafiles/gestures/people.json), judged as the demo does (its six runes) and
+/// among all 24 built-in shapes, at the default thresholds.
+function test_people() {
+    var text = test_read_file("gestures/people.json");
+    test_ok(string_length(text) > 1000, "gestures/people.json is there");
+    var data = json_parse(text), list = data[$ "drawings"];
+    test_same(array_length(list), 32, "drawings by a person");
+    var book = ["triangle", "lightning", "circle", "heart", "spiral", "star"];
+    for (var pass = 0; pass < 2; pass++) {
+        var r = gestures_create(GESTURES_DOLLAR_Q, false), right = 0, wrong = 0, none = 0, sum = "", times = [], i, t0, res, lab;
+        if (pass == 0) gestures_add_builtin(r, book);
+        else gestures_add_builtin(r);
+        for (i = 0; i < array_length(list); i++) {
+            lab = list[i][$ "label"];
+            t0 = get_timer();
+            res = gestures_recognize(r, list[i][$ "strokes"]);
+            array_push(times, get_timer() - t0);
+            if (res.gesture == lab) right++;
+            else if (res.gesture == "") none++;
+            else wrong++;
+            sum += res.best + string_format(res.similarity, 1, 3) + string_format(res.confidence, 1, 3) + ";";
+        }
+        array_sort(times, true);
+        var tmean = 0;
+        for (i = 0; i < array_length(times); i++) tmean += times[i];
+        var name = (pass == 0) ? "people_book" : "people_all";
+        test_log("  " + name + ": 32 drawings: " + string(right) + " right, " + string(none) + " no match, " + string(wrong) + " wrong; "
+            + "microseconds median " + string(times[16]) + ", mean " + string_format(tmean / 32, 1, 0) + ", most " + string(times[31]));
+        array_push(global.test.speed, "SPEED " + name + " (a person's drawings, " + ((pass == 0) ? "6 shapes" : "24 shapes") + "): median "
+            + string(times[16]) + ", mean " + string_format(tmean / 32, 1, 0) + ", most " + string(times[31]));
+        test_sum(name, sum);
+        test_ok(wrong == 0, name + ": nothing taken for the wrong shape (" + string(wrong) + ")");
+        test_ok(right >= ((pass == 0) ? 26 : 24), name + ": most found (" + string(right) + " of 32)");
+    }
+}
+
 // ---- speed ----------------------------------------------------------------------------------------------------------
 
 function test_speed() {
@@ -599,3 +640,4 @@ function test_basics() {
     test_log(line);
     test_ok(v != -1, "measured");
 }
+

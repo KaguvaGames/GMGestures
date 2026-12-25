@@ -4,7 +4,7 @@
 """
 import os
 
-from shapes import SHAPES
+from shapes import EXTRA, SHAPES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "source", "GMGestures_gml", "scripts", "GMGestures_builtin", "GMGestures_builtin.gml")
@@ -16,7 +16,7 @@ lines = [
     "function __gestures_builtin_shapes() {",
     "    return [",
 ]
-for name, (strokes, either) in SHAPES.items():
+for name, strokes, either in [(k, v[0], v[1]) for k, v in SHAPES.items()] + EXTRA:
     st = []
     for s in strokes:
         st.append("[" + ", ".join("%d, %d" % (round(x * 10), round(y * 10)) for x, y in s) + "]")
@@ -25,4 +25,4 @@ lines += ["    ];", "}", ""]
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w", newline="\n", encoding="utf-8") as f:
     f.write("\n".join(lines))
-print("%s: %d shapes" % (OUT, len(SHAPES)))
+print("%s: %d shapes, %d examples" % (OUT, len(SHAPES), len(SHAPES) + len(EXTRA)))

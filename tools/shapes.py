@@ -13,11 +13,11 @@ def arc(cx, cy, rx, ry, a0, a1, n=24):
     return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
 
 
-def star():
+def star(tall=1.0):
     pts = []
     for k in range(6):
         a = math.radians(-90 + k * 144)
-        pts.append((50 + 50 * math.cos(a), 52 + 50 * math.sin(a)))
+        pts.append((50 + 50 / tall * math.cos(a), 52 + 50 * tall * math.sin(a)))
     return [pts]
 
 
@@ -80,3 +80,13 @@ SHAPES = {
     "hourglass": ([[(0, 0), (100, 0), (0, 100), (100, 100), (0, 0)]], True),
     "m": ([[(0, 100), (0, 0), (50, 60), (100, 0), (100, 100)]], False),
 }
+
+
+# More examples of some shapes, in the proportions people drew them (a person's drawings on a phone, 2026-12-25): one
+# example per shape missed most of them. (label, strokes, either); make_builtin.py adds them after SHAPES.
+EXTRA = [
+    ("triangle", [[(50, 0), (5, 100), (95, 100), (50, 0)]], True),            # taller
+    ("star", star(1.1), True),                                                # taller
+    ("lightning", [[(65, 0), (25, 45), (65, 50), (25, 100)]], True),          # a short middle stroke
+    ("lightning", [[(70, 0), (20, 45), (80, 55), (30, 100)]], True),          # the middle stroke going down
+]

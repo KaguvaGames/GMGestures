@@ -33,8 +33,8 @@ function gestures_create(algorithm = GESTURES_DOLLAR_Q, builtin = true) {
         rotation: 0,
         n: 24,
         lut_size: 8,
-        min_similarity: 0.75,
-        min_confidence: 0.2,
+        min_similarity: 0.7,
+        min_confidence: 0.3,
         templates: [],
         // scratch, reused by every call so recognising makes almost nothing for the garbage collector
         raw_x: [], raw_y: [], raw_s: [],
@@ -74,7 +74,7 @@ function gestures_set_rotation(recogniser, degrees) {
 }
 
 /// @func gestures_set_threshold(recogniser, similarity, [confidence])
-/// @desc Below these a drawing is "no match": `similarity` from 0 to 1 (0.75 by default), `confidence` from 0 to 1 (0.2
+/// @desc Below these a drawing is "no match": `similarity` from 0 to 1 (0.7 by default), `confidence` from 0 to 1 (0.3
 /// @desc by default). Raise them to turn down sloppy drawings, lower them to accept more.
 function gestures_set_threshold(recogniser, similarity, confidence = undefined) {
     recogniser.min_similarity = clamp(similarity, 0, 1);
@@ -125,11 +125,12 @@ function gestures_add_builtin(recogniser, labels = undefined) {
 }
 
 /// @func gestures_builtin_labels()
-/// @desc The labels of the built-in shapes, in the order gestures_add_builtin adds them.
+/// @desc The labels of the built-in shapes, each once, in the order gestures_add_builtin adds them. Some shapes have more
+/// @desc than one example (the ways people draw them), so there are more templates than labels.
 /// @returns {array} labels
 function gestures_builtin_labels() {
     var b = __gestures_builtin_shapes(), out = [];
-    for (var i = 0; i < array_length(b); i++) array_push(out, b[i][0]);
+    for (var i = 0; i < array_length(b); i++) if (!__gestures_in(out, b[i][0])) array_push(out, b[i][0]);
     return out;
 }
 
@@ -436,7 +437,8 @@ function gestures_draw_strokes(strokes, x, y, width, height, line_width = 3, sta
 // ---- inside workings ------------------------------------------------------------------------------------------------
 
 /// The distance at which the similarity reaches 0, for each algorithm: chosen with the recordings of the self-test so a
-/// similarity of 0.75 separates shapes from scribbles about equally well in each.
+/// similarity of 0.75 separated their shapes from scribbles about equally well in each. The default threshold, 0.7 with a
+/// confidence of 0.3, was then chosen on drawings by a person (datafiles/gestures/people.json), which score lower.
 function __gestures_scale(alg, dir) {
     if (alg == GESTURES_DOLLAR_P) return dir ? 100 : 80;
     if (alg == GESTURES_DOLLAR_1) return 110;

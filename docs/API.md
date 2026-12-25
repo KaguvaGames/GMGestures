@@ -40,7 +40,7 @@ For $1: how far a drawing may be turned, either way, and still match (0, the def
 
 `gestures_set_threshold(recogniser, similarity, [confidence])`
 
-Below these a drawing is "no match": `similarity` from 0 to 1 (0.75 by default), `confidence` from 0 to 1 (0.2 by default). Raise them to turn down sloppy drawings, lower them to accept more.
+Below these a drawing is "no match": `similarity` from 0 to 1 (0.7 by default), `confidence` from 0 to 1 (0.3 by default). Raise them to turn down sloppy drawings, lower them to accept more.
 
 ### gestures_set_points
 
@@ -70,7 +70,7 @@ Returns `real` the number of templates now
 
 `gestures_builtin_labels()`
 
-The labels of the built-in shapes, in the order gestures_add_builtin adds them.
+The labels of the built-in shapes, each once, in the order gestures_add_builtin adds them. Some shapes have more than one example (the ways people draw them), so there are more templates than labels.
 
 Returns `array` labels
 
