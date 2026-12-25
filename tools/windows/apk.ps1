@@ -1,8 +1,9 @@
-param([switch]$Autotest, [Parameter(Mandatory)][string]$Out, [string]$Android = "D:\Android")
+param([switch]$Autotest, [switch]$Debuggable, [Parameter(Mandatory)][string]$Out, [string]$Android = "D:\Android")
 # Builds the demo APK from a COPY of the project (never the repo folder).
-#   powershell -ExecutionPolicy Bypass -File tools\windows\apk.ps1 -Out <folder> [-Autotest] [-Android <folder>]
+#   powershell -ExecutionPolicy Bypass -File tools\windows\apk.ps1 -Out <folder> [-Autotest] [-Debuggable] [-Android <folder>]
 # Output: <Out>\gmgestures-<demo or autotest>-debugkey-<yyyyMMdd-HHmm>-<commit>.apk, a release build signed with Android's
-# debug key (install it with: adb install -r <apk>). -Autotest: it runs its self-test by itself.
+# debug key (install it with: adb install -r <apk>). -Autotest: it runs its self-test by itself (and is debuggable).
+# -Debuggable: a demo whose files (such as gmgestures_drawings.txt) can be read back with adb run-as.
 # The -Android folder holds jdk17, sdk and gm_user, a copy of GameMaker's user folder (licence + local_settings.json
 # with the jdk / sdk / ndk paths), so the IDE's own settings stay untouched. Runtime 2024.14.4.268.
 # Igor's release build stops at Gradle without a keystore: the script then removes the empty release signing from the
@@ -48,7 +49,7 @@ if (-not (Test-Path $gradle)) { throw "Igor made no Gradle project: see $log" }
 $g = [IO.File]::ReadAllText($gradle)
 $g = [regex]::Replace($g, "(?s)\tsigningConfigs \{.*?\n    \}\r?\n", "", 1)
 $g = $g.Replace("signingConfig signingConfigs.release", "")
-$g = $g.Replace("getIsDefault().set(true)", "getIsDefault().set(true)`n`t`t`tsigningConfig signingConfigs.debug$(if ($Autotest) { "`n`t`t`tdebuggable true" })")
+$g = $g.Replace("getIsDefault().set(true)", "getIsDefault().set(true)`n`t`t`tsigningConfig signingConfigs.debug$(if ($Autotest -or $Debuggable) { "`n`t`t`tdebuggable true" })")
 [IO.File]::WriteAllText($gradle, $g)
 Remove-Item "$proj\$pkg\build\outputs\apk\release\*.apk" -ErrorAction SilentlyContinue
 & cmd /c "`"$proj\gradle\gradlew.bat`" --no-daemon -p `"$proj`" assembleRelease" *>> $log

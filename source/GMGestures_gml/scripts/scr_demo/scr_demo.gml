@@ -158,7 +158,19 @@ function demo_log_drawing(kind, strokes, res, us) {
     else show_debug_message("[gmgestures] DRAWN " + string(D.drawn) + " " + kind + " best=" + res.best + " matched="
         + (res.matched ? "yes" : "no") + " similarity=" + string_format(res.similarity, 1, 2) + " confidence="
         + string_format(res.confidence, 1, 2) + " us=" + string(us));
-    if (D.drawn == 20) show_debug_message("[gmgestures] HAND DONE 20 drawings");
+    // the strokes in the debug log too, in whole numbers and in pieces short enough for Android's log
+    var t = "[";
+    for (var i = 0; i < array_length(strokes); i++) {
+        var st = strokes[i];
+        t += (i > 0 ? ",[" : "[");
+        for (var k = 0; k < array_length(st); k++) t += (k > 0 ? "," : "") + string(round(st[k]));
+        t += "]";
+    }
+    t += "]";
+    var parts = ceil(string_length(t) / 3000);
+    for (var p = 0; p < parts; p++) show_debug_message("[gmgestures] STROKES " + string(D.drawn) + " " + string(p + 1) + "/"
+        + string(parts) + " " + string_copy(t, p * 3000 + 1, 3000));
+    if (D.drawn == 30) show_debug_message("[gmgestures] HAND DONE 30 drawings");
 }
 
 function demo_spell_of(label) {
