@@ -82,8 +82,11 @@ answers as $Q and is there to check $Q's, or for a few templates.
 Shapes added with `either` = true (most built-in ones) match drawn either way round in every mode; shapes added without it
 (the arrows, check, spiral, pigtail, m) match only as drawn when direction counts.
 
-Thresholds: `gestures_set_threshold(rec, 0.75, 0.2)` are the defaults. Raise the similarity to refuse sloppy drawings;
-raise the confidence to refuse drawings that look like two shapes at once.
+Thresholds: `gestures_set_threshold(rec, 0.7, 0.3)` are the defaults, chosen on drawings by a person (below). Raise the
+similarity to refuse sloppy drawings; raise the confidence to refuse drawings that look like two shapes at once.
+
+Some built-in shapes have more than one example, in the proportions people draw them: a taller triangle and star, and
+two more lightning bolts. A game's own shapes work best with a few examples each, drawn by people.
 
 ## How it works
 
@@ -97,8 +100,8 @@ where and how big it is drawn doesn't matter. Then:
   each template's nearest points) is already worse than the best so far, and gives up on a template as soon as its sum
   passes the best. GMGestures changes $Q in a few places to make it faster in GML: lower bounds from the template's grid
   only, templates tried in the order of their bounds, two starting points each way instead of √n, and no search for shapes
-  too far away to be accepted. These changes cost a few correct answers on our recordings compared with $P (231 against
-  233 of 240), for less than a fiftieth of the time.
+  too far away to be accepted. These changes cost a few correct answers on our recordings compared with $P (233 against
+  235 of 240), for less than a thirtieth of the time.
 
 When direction counts, each point also carries the direction of its stroke, and opposite directions add to the distance.
 
@@ -108,61 +111,79 @@ they are the same distance away.
 ## Tested
 
 The self-test checks every function, mistakes in the input (which must give a clear answer, not an error), saving and
-loading, the capture, learning new shapes from 3 examples, the demo's spells, and the three recognisers on 240 recorded
-drawings (the 24 shapes 10 times each, 3 of every 10 with the strokes in another order or direction) and 40 scribbles.
-Twelve checksums of the answers must be the same on every platform: all gave `9ffe5d05374dd916`.
+loading, the capture, learning new shapes from 3 examples, the demo's spells, the three recognisers on 240 recorded
+drawings (the 24 shapes 10 times each, 3 of every 10 with the strokes in another order or direction) and 40 scribbles,
+and 32 runes drawn by a person. Fourteen checksums of the answers must be the same on every platform: all gave
+`ebc0eb0b3706fcf6`.
 
 | Platform | Passed | Failed |
 |---|---|---|
-| Windows 11 | 465 | 0 |
-| macOS (Apple silicon) | 465 | 0 |
-| Linux (Ubuntu, virtual machine) | 465 | 0 |
-| HTML5 (Edge, headless) | 465 | 0 |
-| iOS (simulator) | 465 | 0 |
-| Android (emulator) | 465 | 0 |
-| **Pixel 9 (Android phone)** | 465 | 0 |
+| Windows 11 | 473 | 0 |
+| macOS (Apple silicon) | 473 | 0 |
+| Linux (Ubuntu, virtual machine) | 473 | 0 |
+| HTML5 (Edge, headless) | 473 | 0 |
+| iOS (simulator) | 473 | 0 |
+| Android (emulator) | 473 | 0 |
+| **Pixel 9 (Android phone)** | 473 | 0 |
 | **iPhone 13** | 465 | 0 |
 
-All are VM builds of GameMaker 2024.14.4.268.
+All are VM builds of GameMaker 2024.14.4.268. The iPhone ran version 1.0.0, before the changes below (its 12 checksums
+were the same as every other platform's then); the other platforms ran the current code.
 
-Answers on the recordings, defaults (similarity 0.75, confidence 0.2):
+### Drawn by a person
+
+A person drew 32 runes with a finger on a Pixel 9, in the demo: 8 triangles, 14 lightning bolts, a circle, 3 hearts, 2
+spirals and 4 stars (`datafiles/gestures/people.json`). They score lower than the recorded drawings: with one example of
+each shape and the old threshold (similarity 0.75, confidence 0.2), only 7 of the 32 cast a spell. With the extra examples
+and the new defaults:
+
+| | right | no match | wrong |
+|---|---|---|---|
+| among the demo's six runes | 26 of 32 | 6 | 0 |
+| among all 24 built-in shapes | 27 of 32 | 5 | 0 |
+
+The extra examples and the threshold were chosen on these same drawings, by one person, so other people's drawings will
+score lower than this. A game whose players fail a shape often can lower the threshold or add examples.
+
+### Recorded drawings
+
+Answers on the recordings, defaults:
 
 | | right | no match | wrong | scribbles taken for a shape |
 |---|---|---|---|---|
-| $Q | 231 of 240 | 8 | 1 | 1 of 40 |
-| $P | 233 of 240 | 5 | 2 | 2 of 40 |
-| $1 (the 168 drawn in template order) | 163 of 168 | 5 | 0 | 1 of 40 |
-| $Q, direction counts | 156 of 168 | 12 | 0 | |
-| $1, turned up to 30° | 165 of 168 | 3 | 0 | 3 of 40 |
-| $Q with 16 points | 215 of 240 | 19 | 6 | 1 of 40 |
-| Learned from 3 examples, $Q | 166 of 168 | | | |
+| $Q | 233 of 240 | 6 | 1 | 4 of 40 |
+| $P | 235 of 240 | 4 | 1 | 8 of 40 |
+| $1 (the 168 drawn in template order) | 165 of 168 | 3 | 0 | 3 of 40 |
+| $Q, direction counts | 164 of 168 | 4 | 0 | 0 of 40 |
+| $1, turned up to 30° | 168 of 168 | 0 | 0 | 4 of 40 |
+| $Q with 16 points | 224 of 240 | 10 | 6 | 3 of 40 |
 
 **The recordings are made by a program, not by people:** shapes with the wobble, uneven speed, overshoot and size changes
-of hand drawing, with a fixed seed so every platform gets the same ones (`tools/make_recordings.py`). Drawings by real
-people will be messier. **Never tried:** tablets, YYC builds, Firefox and Safari,
-consoles.
+of hand drawing, with a fixed seed so every platform gets the same ones (`tools/make_recordings.py`). They turned out
+cleaner than a person's drawings. **Never tried:** tablets, YYC builds, Firefox and Safari, consoles.
 
 ### Speed
 
-Microseconds to recognise one drawing against the 24 built-in shapes (40 templates), VM builds:
+Microseconds to recognise one drawing, VM builds. "Recorded": the recordings against the 24 built-in shapes (48
+templates). "Person": the 32 drawings by a person, against the demo's six runes and against all 24 shapes.
 
-| | $Q mean | $Q median | $Q, direction counts | $1 | $P | adding an example |
-|---|---|---|---|---|---|---|
-| **iPhone 13** | 1076 | 695 | 2377 | 328 | 36 800 | 673 |
-| **Pixel 9 (Android phone)** | 1108 | 722 | 2374 | 359 | 35 400 | 680 |
-| HTML5 (Edge on a desktop PC) | 691 | 500 | 1986 | 220 | 26 000 | 438 |
-| macOS (Mac mini, Apple silicon) | 1212 | 706 | 5878 | 333 | 40 100 | |
-| Windows 11 (laptop, busy with other builds) | 4020 | 2725 | 5963 | 950 | 76 600 | 2084 |
-| iOS (simulator on the Mac mini) | 2126 | 1481 | 4460 | 404 | 47 200 | 825 |
-| Android (emulator on the Mac mini, during an iOS build) | 9905 | | | 1421 | | |
-| Linux (virtual machine in a virtual machine) | 6005 | | | 2192 | | |
+| | $Q recorded, median / mean | $Q person, 6 runes, median | $Q person, 24 shapes, median | $1 recorded | $P recorded |
+|---|---|---|---|---|---|
+| **Pixel 9 (Android phone)** | 808 / 1253 | 1064 | 1400 | 382 | 39 900 |
+| macOS (Mac mini, Apple silicon) | 740 / 1175 | 939 | 1223 | 335 | 37 400 |
+| Android (emulator on the Mac mini) | 792 / 1240 | 1087 | 1374 | 374 | 40 800 |
+| iOS (simulator on the Mac mini) | 1837 / 2379 | 1036 | 1941 | 503 | 56 300 |
+| Windows 11 (laptop, busy with other builds) | 1377 / 2144 | 1589 | 2093 | 613 | 67 100 |
+| HTML5 (Edge on the same laptop) | 800 / 1531 | 2100 | 2600 | 874 | 84 500 |
+| Linux (virtual machine in a virtual machine) | 4158 / 6419 | 5581 | 7447 | 1955 | 225 700 |
 
-The laptop and the Mac mini were busy with other builds during these runs, so their numbers (and the simulators') are
-high. The aim was under 1 ms on a phone. On a Pixel 9, half of the drawings take under 0.72 ms with $Q, but the mean is
-1.1 ms and the slowest tenth take over 2 ms; an iPhone 13 is the same. $1 is under 0.4 ms on both, and $Q with 16 points
-has a mean of 0.7 ms. Drawings by a person on the Pixel took longer: 2.3 ms median with $Q (0.45 to 4.7 ms), as sloppier
-drawings let it skip fewer templates. YYC builds, which run GML faster, have not been measured. To spend less: use $1, fewer points (`gestures_set_points(rec, 16)`: about two thirds
-of the time, a few more mistakes), or fewer templates. A drawing is
+An iPhone 13 gave about the Pixel's numbers with version 1.0.0 ($Q 695 / 1076, $1 328).
+
+The aim was under 1 ms on a phone. On the Pixel 9 a recorded drawing takes 0.8 ms (median) with $Q and a person's
+drawing among the demo's six runes about 1.1 ms; $1 takes under 0.4 ms. So it is about 1 ms, not clearly under it.
+Drawings by people take longer than the recordings: they are further from every template, so $Q can skip fewer. To
+spend less: fewer templates (only the shapes your game uses), $1, or fewer points (`gestures_set_points(rec, 16)`: about
+two thirds of the time, a few more mistakes). YYC builds, which run GML faster, were not measured. A drawing is
 recognised once, when it is finished, not every step.
 
 ## How it compares
