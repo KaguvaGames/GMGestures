@@ -125,10 +125,9 @@ and 32 runes drawn by a person. Fourteen checksums of the answers must be the sa
 | iOS (simulator) | 473 | 0 |
 | Android (emulator) | 473 | 0 |
 | **Pixel 9 (Android phone)** | 473 | 0 |
-| **iPhone 13** | 465 | 0 |
+| **iPhone 13** | 473 | 0 |
 
-All are VM builds of GameMaker 2024.14.4.268. The iPhone ran version 1.0.0, before the changes below (its 12 checksums
-were the same as every other platform's then); the other platforms ran the current code.
+All are VM builds of GameMaker 2024.14.4.268.
 
 ### Drawn by a person
 
@@ -169,6 +168,7 @@ templates). "Person": the 32 drawings by a person, against the demo's six runes 
 
 | | $Q recorded, median / mean | $Q person, 6 runes, median | $Q person, 24 shapes, median | $1 recorded | $P recorded |
 |---|---|---|---|---|---|
+| **iPhone 13** | 768 / 1195 | 1042 | 1337 | 360 | 41 800 |
 | **Pixel 9 (Android phone)** | 808 / 1253 | 1064 | 1400 | 382 | 39 900 |
 | macOS (Mac mini, Apple silicon) | 740 / 1175 | 939 | 1223 | 335 | 37 400 |
 | Android (emulator on the Mac mini) | 792 / 1240 | 1087 | 1374 | 374 | 40 800 |
@@ -177,10 +177,8 @@ templates). "Person": the 32 drawings by a person, against the demo's six runes 
 | HTML5 (Edge on the same laptop) | 800 / 1531 | 2100 | 2600 | 874 | 84 500 |
 | Linux (virtual machine in a virtual machine) | 4158 / 6419 | 5581 | 7447 | 1955 | 225 700 |
 
-An iPhone 13 gave about the Pixel's numbers with version 1.0.0 ($Q 695 / 1076, $1 328).
-
-The aim was under 1 ms on a phone. On the Pixel 9 a recorded drawing takes 0.8 ms (median) with $Q and a person's
-drawing among the demo's six runes about 1.1 ms; $1 takes under 0.4 ms. So it is about 1 ms, not clearly under it.
+The aim was under 1 ms on a phone. On the Pixel 9 and the iPhone 13 a recorded drawing takes 0.8 ms (median) with $Q
+and a person's drawing among the demo's six runes about 1.05 ms; $1 takes under 0.4 ms. So it is about 1 ms, not clearly under it.
 Drawings by people take longer than the recordings: they are further from every template, so $Q can skip fewer. To
 spend less: fewer templates (only the shapes your game uses), $1, or fewer points (`gestures_set_points(rec, 16)`: about
 two thirds of the time, a few more mistakes). YYC builds, which run GML faster, were not measured. A drawing is
