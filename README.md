@@ -55,6 +55,19 @@ gestures_load(rec, "runes.json");
 
 All 29 functions: [docs/API.md](docs/API.md).
 
+## When to use it
+
+**A good choice for:**
+
+- Spells, runes and letters drawn with a finger or mouse, with 24 shapes ready and your own from about 3 examples.
+- The same answers on every platform, with nothing to build, because it is all GML.
+
+**Better with something else:**
+
+- Taps, drags, flicks, pinches and rotations: GameMaker's own Gesture events already do that.
+- Handwriting of whole words: it compares one drawing with a list of shapes, so a text field is better.
+- Games where every drawing must count: 26 of 32 shapes drawn by one person were right, so offer buttons too.
+
 ## The demo
 
 Open `source/GMGestures_gml/GMGestures.yyp` and run it. A wizard holds off slimes with the spells in the book: draw a
