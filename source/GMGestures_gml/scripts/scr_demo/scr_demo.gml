@@ -1,6 +1,6 @@
-// The demo of GMGestures: a wizard holds back slimes by drawing runes. Each rune is a spell; draw one anywhere with the
+// The demo of GMGestures: a wizard duels with a golem by drawing runes. Each rune is a spell; draw one anywhere with the
 // mouse or a finger. "Teach a rune" lets you draw a rune of your own three times; it then casts the arcane wave.
-// Everything is drawn with lines, circles and text: the demo has no pictures, sounds or fonts of its own.
+// The scene and the spells are worked out by the shader shd_duel: the demo has no pictures, models or sounds.
 
 /// True when the demo was started with -<name>, <name>=1 in a browser's address, the environment variable
 /// GMGESTURES_<NAME>, or the word in an included file demo_switches.txt.
@@ -20,8 +20,6 @@ function demo_switch(name) {
     return false;
 }
 
-#macro DEMO_WIZ_X 190
-#macro DEMO_WIZ_Y 560
 #macro DEMO_MY_RUNE "my rune"
 #macro DEMO_SAVE "gmgestures_my_rune.json"
 
@@ -42,12 +40,12 @@ function demo_begin(shots, use_files = false) {
         rec: gestures_create(GESTURES_DOLLAR_Q, false),
         cap: gestures_capture_create(0.35),
         book: demo_book(),
-        monsters: [], effects: [], bolts: [],
-        hp: 5, hp_max: 5, shield: 0, time: 0, spawn_in: 1, rng: 12345,
-        casts: 0, fizzles: 0, kills: 0, last_spell: "", last_text: "Draw a rune anywhere", last_colour: c_white,
+        foe: demo_new_foe(), spells: [], hits: 0, blocked: 0, shake: 0, hurt: 0, staff: 0, shield_seen: 0, light: [1, 0.6, 0.2],
+        hp: 5, hp_max: 5, shield: 0, time: 0, canvas: -1, wide: 0, glow: -1, last_info: "Draw a rune anywhere with the mouse or a finger",
+        casts: 0, fizzles: 0, kills: 0, last_spell: "", last_text: "The golem wakes", last_colour: c_white,
         last_strokes: undefined, last_fade: 0, last_ok: false,
         teaching: false, teach_count: 0, drawn: 0, use_files: use_files, shots: shots, btn_down: false,
-        replay: undefined,
+        film: undefined,
     };
     global.demo = D;
     var labels = [];
@@ -67,16 +65,16 @@ function demo_begin(shots, use_files = false) {
         }
     }
     if (shots) {
-        // the picture for the README: a star drawn from the recordings, one point a step
-        var parsed = json_parse(test_read_file("gestures/recorded.json")), data = parsed[$ "drawings"];
-        for (i = 0; i < array_length(data); i++) if (data[i][$ "label"] == "star") break;
-        D.replay = { strokes: data[i][$ "strokes"], s: 0, p: 0, wait: 40 };
-        repeat (5) demo_spawn();
-        repeat (120) demo_step_world(1 / 60);
+        D.film = demo_film_begin();
+        D.last_text = "Runes drawn by a person, with a finger";
+        D.last_info = "GMGestures finds out which one it is, in plain GML";
     }
 }
 
 function demo_end() {
+    var D = global.demo;
+    if (surface_exists(D.canvas)) surface_free(D.canvas);
+    if (surface_exists(D.glow)) surface_free(D.glow);
     global.demo = undefined;
 }
 
@@ -124,17 +122,18 @@ function demo_input(mx, my, pressed, time) {
         return;
     }
     var t0 = get_timer(), res = gestures_recognize(D.rec, strokes), us = get_timer() - t0;
-    var info = "   similarity " + string_format(res.similarity, 1, 2) + ", confidence " + string_format(res.confidence, 1, 2) + ", " + string_format(us / 1000, 1, 2) + " ms";
+    var info = "similarity " + string_format(res.similarity, 1, 2) + ", confidence " + string_format(res.confidence, 1, 2) + ", " + string_format(us / 1000, 1, 2) + " ms";
     D.last_ok = res.matched;
+    D.last_info = info;
     demo_log_drawing("cast", strokes, res, us);
     if (res.matched) {
         var sp = demo_spell_of(res.gesture);
-        D.last_text = res.gesture + ": " + string_upper(sp[0]) + "!" + info;
+        D.last_text = (res.gesture == sp[0] ? "" : res.gesture + ": ") + sp[0] + "!";
         D.last_colour = sp[1];
         demo_cast(sp[0]);
     } else {
         D.fizzles++;
-        D.last_text = "The spell fizzles (nearest: " + res.best + ")" + info;
+        D.last_text = "The spell fizzles (nearest: " + res.best + ")";
         D.last_colour = #8a8f99;
     }
 }
@@ -186,6 +185,7 @@ function demo_teach_start() {
     D.teaching = true;
     D.teach_count = 0;
     D.last_text = "Draw your own rune (1 of 3)";
+    D.last_info = "Any shape you like, three times";
     D.last_colour = c_white;
 }
 
@@ -198,8 +198,8 @@ function demo_forget() {
 }
 
 function demo_buttons() {
-    var D = global.demo, out = [["teach", D.teaching ? "Teaching..." : "Teach a rune", 20, 650, 190, 44]];
-    if (gestures_count(D.rec, DEMO_MY_RUNE) > 0 && !D.teaching) array_push(out, ["forget", "Forget my rune", 220, 650, 190, 44]);
+    var D = global.demo, out = [["teach", D.teaching ? "Teaching..." : "Teach a rune", 20, 600, 190, 50]];
+    if (gestures_count(D.rec, DEMO_MY_RUNE) > 0 && !D.teaching) array_push(out, ["forget", "Forget my rune", 220, 600, 190, 50]);
     return out;
 }
 
@@ -211,276 +211,339 @@ function demo_button_at(mx, my) {
 
 // ---- the world ------------------------------------------------------------------------------------------------------
 
-function demo_rand(n) {
-    var D = global.demo;
-    D.rng = (D.rng * 16807) mod 2147483647;
-    return D.rng mod n;
+/// A golem that comes out of the mist
+function demo_new_foe() {
+    return { near: -2.2, back: 0, arms: 0, broken: 0, hp: 4, wait: 5, rock: 0, dead: 0 };
 }
 
-function demo_spawn() {
-    var D = global.demo, yy = 330 + demo_rand(300);
-    var size = 18 + demo_rand(14);
-    array_push(D.monsters, { px: 1320, py: yy, size: size, vel: 40 + demo_rand(40), frozen: 0, wob: demo_rand(100) });
-}
-
-function demo_kill(i) {
-    var D = global.demo, m = D.monsters[i];
-    array_push(D.effects, { kind: "pop", px: m.px, py: m.py, t: 0, life: 0.4, col: #7be36b, r: m.size });
-    array_delete(D.monsters, i, 1);
-    D.kills++;
-}
-
-function demo_nearest(px, py) {
-    var D = global.demo, best = -1, bd = infinity;
-    for (var i = 0; i < array_length(D.monsters); i++) {
-        var d = point_distance(px, py, D.monsters[i].px, D.monsters[i].py);
-        if (d < bd) {
-            bd = d;
-            best = i;
-        }
+/// How long each spell is seen, when it strikes (0..1), and what it takes from the golem
+function demo_spell_facts(spell) {
+    switch (spell) {
+        case "fire": return [1.5, 0.42, 1];
+        case "lightning": return [0.9, 0.08, 1];
+        case "vortex": return [2.3, 0.45, 1];
+        case "meteor": return [2.2, 0.45, 2];
+        case "heal": return [1.7, 0.3, 0];
+        case "shield": return [0.6, 0.3, 0];
     }
-    return best;
+    return [1.4, 0.5, 2];   // the arcane wave
 }
 
 function demo_cast(spell) {
-    var D = global.demo, i, k;
+    var D = global.demo, i;
     D.casts++;
     D.last_spell = spell;
-    switch (spell) {
-        case "fire":
-            k = demo_nearest(DEMO_WIZ_X, DEMO_WIZ_Y);
-            var tx = (k >= 0) ? D.monsters[k].px : 900, ty = (k >= 0) ? D.monsters[k].py : 450;
-            array_push(D.bolts, { px: DEMO_WIZ_X + 30, py: DEMO_WIZ_Y - 60, tx: tx, ty: ty, vel: 900 });
-            break;
-        case "lightning":
-            for (k = 0; k < 3; k++) {
-                i = demo_nearest(DEMO_WIZ_X, DEMO_WIZ_Y);
-                if (i < 0) break;
-                array_push(D.effects, { kind: "zap", px: D.monsters[i].px, py: D.monsters[i].py, t: 0, life: 0.35, col: #ffe14d, r: 0 });
-                demo_kill(i);
-            }
-            break;
-        case "shield":
-            D.shield = 6;
-            break;
-        case "heal":
-            D.hp = D.hp_max;
-            array_push(D.effects, { kind: "ring", px: DEMO_WIZ_X, py: DEMO_WIZ_Y - 40, t: 0, life: 0.8, col: #ff5c8a, r: 90 });
-            break;
-        case "vortex":
-            array_push(D.effects, { kind: "vortex", px: 820, py: 480, t: 0, life: 1.6, col: #b27dff, r: 230 });
-            break;
-        case "meteor":
-            array_push(D.effects, { kind: "meteor", px: 760, py: 470, t: 0, life: 0.9, col: #ffb14d, r: 600 });
-            break;
-        default:
-            array_push(D.effects, { kind: "wave", px: DEMO_WIZ_X, py: DEMO_WIZ_Y - 40, t: 0, life: 0.9, col: #7dffb0, r: 520 });
-            break;
+    for (i = array_length(D.spells) - 1; i >= 0; i--) if (D.spells[i].name == spell) array_delete(D.spells, i, 1);
+    array_push(D.spells, { name: spell, t: 0 });
+    if (spell == "shield") D.shield = 6;
+}
+
+function demo_strike(spell) {
+    var D = global.demo, F = D.foe, facts = demo_spell_facts(spell), hurt = facts[2];
+    if (spell == "heal") D.hp = D.hp_max;
+    if (hurt == 0 || F.hp <= 0) return;
+    D.hits++;
+    D.shake = spell == "meteor" ? 1 : 0.35;
+    F.hp -= hurt;
+    F.back = 1;
+    F.near = max(-1, F.near - 0.35);
+    if (F.rock == 0) F.arms = 0;
+    F.wait = max(F.wait, 1.6);
+    if (F.hp <= 0) {
+        F.hp = 0;
+        D.kills++;
     }
 }
 
 function demo_step_world(dt) {
-    var D = global.demo, i, m, e;
+    var D = global.demo, F = D.foe, i, s, f, was;
     D.time += dt;
     D.shield = max(0, D.shield - dt);
-    D.last_fade = max(0, D.last_fade - dt * 0.5);
-    D.spawn_in -= dt;
-    if (D.spawn_in <= 0) {
-        demo_spawn();
-        D.spawn_in = 1.2 + demo_rand(100) / 100;
+    D.last_fade = max(0, D.last_fade - dt * 2.2);
+    D.shake = max(0, D.shake - dt * 1.6);
+    D.hurt = max(0, D.hurt - dt * 1.5);
+    for (i = array_length(D.spells) - 1; i >= 0; i--) {
+        s = D.spells[i];
+        f = demo_spell_facts(s.name);
+        was = s.t;
+        s.t += dt / f[0];
+        if (was < f[1] && s.t >= f[1]) demo_strike(s.name);
+        if (s.t >= 1) array_delete(D.spells, i, 1);
     }
-    for (i = array_length(D.monsters) - 1; i >= 0; i--) {
-        m = D.monsters[i];
-        m.px -= m.vel * dt;
-        if (m.px < DEMO_WIZ_X + 40 + (D.shield > 0 ? 70 : 0)) {
-            if (D.shield > 0) demo_kill(i);
-            else {
-                array_delete(D.monsters, i, 1);
+    // the staff goes up for a drawing and for a spell
+    var up = (array_length(D.spells) > 0 || gestures_capture_is_drawing(D.cap)) ? 1 : 0;
+    D.staff += (up - D.staff) * (1 - exp(-dt * 7));
+    D.shield_seen += ((D.shield > 0 ? 1 : 0) - D.shield_seen) * (1 - exp(-dt * 6));
+    var col = array_length(D.spells) > 0 ? demo_colour_of(D.spells[array_length(D.spells) - 1].name) : #ffc65a;
+    for (i = 0; i < 3; i++) {
+        var c = (i == 0 ? colour_get_red(col) : (i == 1 ? colour_get_green(col) : colour_get_blue(col))) / 255;
+        D.light[i] += (c * c - D.light[i]) * (1 - exp(-dt * 8));
+    }
+    // the golem
+    F.back = max(0, F.back - dt * 1.5);
+    if (F.hp <= 0) {
+        F.dead += dt;
+        F.broken = clamp((F.dead - 0.15) / 1.5, 0, 1);
+        F.arms = max(0, F.arms - dt * 2);
+        F.rock = 0;
+        if (F.dead > 3) D.foe = demo_new_foe();
+        return;
+    }
+    if (F.near < 0) F.near += dt * 0.55;
+    else F.near = min(1, F.near + dt * 0.03);
+    F.wait -= dt;
+    if (F.rock > 0) {
+        F.rock += dt / 0.9;
+        F.arms = max(0, F.arms - dt * 3);
+        if (F.rock >= 1) {
+            F.rock = 0;
+            F.wait = 5;
+            D.shake = 0.5;
+            if (D.shield <= 0) {
+                D.hurt = 1;
                 D.hp--;
-                if (D.hp <= 0) D.hp = D.hp_max;  // it's a demo: the wizard just gets up again
-            }
+                if (D.hp <= 0) D.hp = D.hp_max;     // it's a demo: the wizard just gets up again
+            } else D.blocked++;
         }
-    }
-    for (i = array_length(D.bolts) - 1; i >= 0; i--) {
-        var b = D.bolts[i], d = point_distance(b.px, b.py, b.tx, b.ty), stp = b.vel * dt;
-        if (d <= stp) {
-            array_push(D.effects, { kind: "boom", px: b.tx, py: b.ty, t: 0, life: 0.45, col: #ff7a2f, r: 90 });
-            for (var k = array_length(D.monsters) - 1; k >= 0; k--) if (point_distance(b.tx, b.ty, D.monsters[k].px, D.monsters[k].py) < 90) demo_kill(k);
-            array_delete(D.bolts, i, 1);
-        } else {
-            b.px += (b.tx - b.px) / d * stp;
-            b.py += (b.ty - b.py) / d * stp;
-        }
-    }
-    for (i = array_length(D.effects) - 1; i >= 0; i--) {
-        e = D.effects[i];
-        var was = e.t;
-        e.t += dt;
-        // the big spells strike halfway through
-        if (was < e.life / 2 && e.t >= e.life / 2 && (e.kind == "vortex" || e.kind == "meteor" || e.kind == "wave")) {
-            for (k = array_length(D.monsters) - 1; k >= 0; k--) if (point_distance(e.px, e.py, D.monsters[k].px, D.monsters[k].py) < e.r) demo_kill(k);
-        }
-        if (e.t >= e.life) array_delete(D.effects, i, 1);
-    }
+    } else if (F.wait <= 0 && F.near >= 0) {
+        F.arms = min(1, F.arms + dt * 0.7);
+        if (F.arms >= 1) F.rock = 0.001;
+    } else F.arms = max(0, F.arms - dt * 2);
+}
+
+function demo_colour_of(spell) {
+    var D = global.demo;
+    for (var i = 0; i < array_length(D.book); i++) if (D.book[i][1] == spell) return D.book[i][2];
+    return #7dffb0;
+}
+
+/// How far a spell is, 0 when it isn't cast
+function demo_spell_at(spell) {
+    var D = global.demo;
+    for (var i = 0; i < array_length(D.spells); i++) if (D.spells[i].name == spell) return max(0.001, D.spells[i].t);
+    return 0;
 }
 
 function demo_step() {
     var D = global.demo;
-    if (D.replay != undefined) {
-        var R = D.replay, t = get_timer();
-        if (R.wait > 0) R.wait--;
-        else if (R.s < array_length(R.strokes)) {
-            var st = R.strokes[R.s];
-            if (R.p < array_length(st)) {
-                demo_input(st[R.p] - 120, st[R.p + 1] - 40, true, t);
-                R.p += 2;
+    if (D.film != undefined) {
+        demo_film_step();
+        return;
+    }
+    demo_input(device_mouse_x(0), device_mouse_y(0), device_mouse_check_button(0, mb_left), get_timer());
+    demo_step_world(min(delta_time / 1000000, 0.05));
+}
+
+// ---- the film: GMGESTURES_SHOW=1, 30 pictures a second in the folder show -------------------------------------------
+
+/// The runes in it were drawn by a person, with a finger on a phone (gestures/people.json); the recogniser gets them point by point
+function demo_film_begin() {
+    var file = json_parse(test_read_file("gestures/people.json")), data = file[$ "drawings"], out = [], i, k;
+    var want = [["triangle", 4.6], ["circle", 8.6], ["lightning", 13.2], ["heart", 17.0], ["spiral", 20.6], ["star", 25.2]];
+    for (k = 0; k < array_length(want); k++) {
+        for (i = 0; i < array_length(data); i++) {
+            if (data[i][$ "label"] != want[k][0]) continue;
+            if (gestures_recognize(global.demo.rec, data[i][$ "strokes"]).gesture == want[k][0]) break;
+        }
+        // to one size, beside the golem
+        var st = data[i][$ "strokes"], x1 = infinity, y1 = infinity, x2 = -infinity, y2 = -infinity, a, j, fit = [], n = 0;
+        for (a = 0; a < array_length(st); a++) for (j = 0; j < array_length(st[a]); j += 2) {
+            x1 = min(x1, st[a][j]);
+            x2 = max(x2, st[a][j]);
+            y1 = min(y1, st[a][j + 1]);
+            y2 = max(y2, st[a][j + 1]);
+        }
+        var z = 250 / max(x2 - x1, y2 - y1);
+        for (a = 0; a < array_length(st); a++) {
+            var line = [];
+            for (j = 0; j < array_length(st[a]); j += 2) {
+                array_push(line, 985 + (st[a][j] - (x1 + x2) / 2) * z, 290 + (st[a][j + 1] - (y1 + y2) / 2) * z);
+                n++;
+            }
+            array_push(fit, line);
+        }
+        array_push(out, { at: want[k][1], strokes: fit, points: n, s: 0, p: 0 });
+    }
+    return { runes: out, i: 0, number: 0, clock: 0 };
+}
+
+function demo_film_step() {
+    var D = global.demo, R = D.film, dt = 1 / 30;
+    R.clock += dt;
+    var t = R.clock * 1000000, down = false;
+    if (R.i < array_length(R.runes) && R.clock >= R.runes[R.i].at) {
+        var r = R.runes[R.i], each = max(1, ceil(r.points / 30));   // a rune takes about a second
+        repeat (each) {
+            if (r.s >= array_length(r.strokes)) break;
+            var st = r.strokes[r.s];
+            if (r.p < array_length(st)) {
+                demo_input(st[r.p], st[r.p + 1], true, t);
+                r.p += 2;
+                down = true;
             } else {
                 demo_input(0, 0, false, t);
-                R.s++;
-                R.p = 0;
+                r.s++;
+                r.p = 0;
+                break;
             }
-        } else demo_input(0, 0, false, t);
-    } else demo_input(device_mouse_x(0), device_mouse_y(0), device_mouse_check_button(0, mb_left), get_timer());
-    demo_step_world(min(delta_time / 1000000, 0.05));
+        }
+        if (r.s >= array_length(r.strokes)) R.i++;
+    }
+    if (!down) demo_input(0, 0, false, t);
+    // the golem throws its rock when the shield is up
+    if (R.clock > 6.6 && R.clock < 6.65) D.foe.wait = 1.7;
+    if (R.clock > 13 && D.foe.rock == 0 && D.foe.arms == 0) D.foe.wait = 9;
+    demo_step_world(dt);
+}
+
+/// After the picture is on the screen
+function demo_film_keep() {
+    var R = global.demo.film;
+    screen_save("show/" + string_replace_all(string_format(R.number, 4, 0), " ", "0") + ".png");
+    R.number++;
+    if (R.clock > 29) game_end();
 }
 
 // ---- drawing --------------------------------------------------------------------------------------------------------
 
-function demo_draw() {
-    var D = global.demo, i, k, m, e, a;
-    draw_clear(#1d2333);
-    draw_set_colour(#2b3550);
-    draw_rectangle(0, 300, room_width, room_height, false);
-    draw_set_colour(#34405f);
-    for (i = 0; i < 12; i++) draw_line_width(0, 300 + i * 36, room_width, 300 + i * 36, 1);
-    // the wizard
-    var wx = DEMO_WIZ_X, wy = DEMO_WIZ_Y;
-    if (D.shield > 0) {
-        draw_set_alpha(0.25 + 0.1 * sin(D.time * 8));
-        draw_set_colour(#59c3ff);
-        draw_circle(wx, wy - 40, 110, false);
-        draw_set_alpha(1);
-    }
-    draw_set_colour(#4b3a8f);
-    draw_triangle(wx - 38, wy + 30, wx + 38, wy + 30, wx, wy - 60, false);
-    draw_set_colour(#f2d3b1);
-    draw_circle(wx, wy - 62, 20, false);
-    draw_set_colour(#3a2c73);
-    draw_triangle(wx - 30, wy - 72, wx + 30, wy - 72, wx + 6, wy - 140, false);
-    draw_set_colour(#ffe14d);
-    draw_circle(wx + 6, wy - 140, 5, false);
-    draw_set_colour(#8a5a2b);
-    draw_line_width(wx + 34, wy + 30, wx + 46, wy - 80, 5);
-    // slimes
-    for (i = 0; i < array_length(D.monsters); i++) {
-        m = D.monsters[i];
-        var sq = 1 + 0.12 * sin(D.time * 6 + m.wob);
-        draw_set_colour(#4fbf5a);
-        draw_ellipse(m.px - m.size * sq, m.py - m.size / sq, m.px + m.size * sq, m.py + m.size * 0.8, false);
-        draw_set_colour(c_white);
-        draw_circle(m.px - m.size * 0.35, m.py - m.size * 0.25, m.size * 0.22, false);
-        draw_circle(m.px + m.size * 0.2, m.py - m.size * 0.25, m.size * 0.22, false);
-        draw_set_colour(#10141f);
-        draw_circle(m.px - m.size * 0.42, m.py - m.size * 0.25, m.size * 0.1, false);
-        draw_circle(m.px + m.size * 0.13, m.py - m.size * 0.25, m.size * 0.1, false);
-    }
-    // spells
-    for (i = 0; i < array_length(D.bolts); i++) {
-        draw_set_colour(#ff7a2f);
-        draw_circle(D.bolts[i].px, D.bolts[i].py, 14, false);
-        draw_set_colour(#ffe14d);
-        draw_circle(D.bolts[i].px, D.bolts[i].py, 7, false);
-    }
-    for (i = 0; i < array_length(D.effects); i++) {
-        e = D.effects[i];
-        var f = e.t / e.life;
-        draw_set_colour(e.col);
-        draw_set_alpha(1 - f);
-        switch (e.kind) {
-            case "zap":
-                var px = e.px, py = -10;
-                for (k = 1; k <= 6; k++) {
-                    var nx = e.px + ((k mod 2) ? 18 : -18), ny = e.py * k / 6;
-                    if (k == 6) nx = e.px;
-                    draw_line_width(px, py, nx, ny, 5);
-                    px = nx;
-                    py = ny;
-                }
-                break;
-            case "vortex":
-                for (k = 0; k < 40; k++) {
-                    var ang = k * 0.5 + e.t * 9, rr = e.r * (1 - k / 40) * (1 - f * 0.6);
-                    draw_circle(e.px + cos(ang) * rr, e.py + sin(ang) * rr * 0.6, 6, false);
-                }
-                break;
-            case "meteor":
-                if (f < 0.5) {
-                    var mx = lerp(e.px + 300, e.px, f * 2), my = lerp(-60, e.py, f * 2);
-                    draw_circle(mx, my, 40, false);
-                } else draw_circle(e.px, e.py, e.r * (f - 0.5) * 2, true);
-                break;
-            default:
-                draw_circle(e.px, e.py, max(4, e.r * (e.kind == "pop" ? 1 + f : f)), e.kind != "pop" && e.kind != "boom");
-        }
-        draw_set_alpha(1);
-    }
-    // what was drawn last, fading out, and what is being drawn
-    if (D.last_strokes != undefined && D.last_fade > 0 && !gestures_capture_is_drawing(D.cap)) {
-        draw_set_alpha(D.last_fade);
-        draw_set_colour(D.last_ok ? D.last_colour : #8a8f99);
-        demo_draw_strokes_at(D.last_strokes, 6);
-        draw_set_alpha(1);
-    }
-    draw_set_colour(D.teaching ? #7dffb0 : #ffe9a8);
-    gestures_capture_draw(D.cap, 6);
-    // the spell book
-    draw_set_alpha(0.85);
-    draw_set_colour(#141927);
-    draw_roundrect(10, 10, 410, 236, false);
-    draw_set_alpha(1);
-    draw_set_halign(fa_center);
-    draw_set_valign(fa_top);
-    var cnt = array_length(D.book) + (gestures_count(D.rec, DEMO_MY_RUNE) > 0 ? 1 : 0);
-    for (i = 0; i < cnt; i++) {
-        var lab = (i < array_length(D.book)) ? D.book[i][0] : DEMO_MY_RUNE, sp = demo_spell_of(lab);
-        var bx = 20 + (i mod 4) * 98, by = 20 + (i div 4) * 108;
-        draw_set_colour(sp[1]);
-        gestures_draw_strokes(gestures_template_strokes(D.rec, lab), bx + 14, by, 70, 70, 3);
-        draw_set_colour(c_white);
-        draw_text(bx + 49, by + 74, sp[0]);
-    }
-    draw_set_halign(fa_left);
-    // the last result
-    draw_set_colour(D.last_colour);
-    draw_text_transformed(430, 22, D.last_text, 1.4, 1.4, 0);
-    draw_set_colour(#c8cede);
-    draw_text(430, 58, "Draw a rune anywhere with the mouse or a finger. Runes of two strokes are fine.");
-    // life
-    for (i = 0; i < D.hp_max; i++) {
-        draw_set_colour(i < D.hp ? #ff5c8a : #3a4058);
-        draw_circle(DEMO_WIZ_X - 60 + i * 30, DEMO_WIZ_Y + 60, 10, false);
-    }
-    // buttons
-    var bt = demo_buttons();
-    for (i = 0; i < array_length(bt); i++) {
-        draw_set_colour(#3a4a7a);
-        draw_roundrect(bt[i][2], bt[i][3], bt[i][2] + bt[i][4], bt[i][3] + bt[i][5], false);
-        draw_set_colour(c_white);
-        draw_set_halign(fa_center);
-        draw_set_valign(fa_middle);
-        draw_text(bt[i][2] + bt[i][4] / 2, bt[i][3] + bt[i][5] / 2, bt[i][1]);
-        draw_set_halign(fa_left);
-        draw_set_valign(fa_top);
-    }
+function demo_say(px, py, text, col, scale = 1, shade = 0.7) {
+    var a = draw_get_alpha();
+    draw_set_colour(c_black);
+    draw_set_alpha(a * shade);
+    draw_text_transformed(px + 1.5, py + 1.5, text, scale, scale, 0);
+    draw_set_alpha(a);
+    draw_set_colour(col);
+    draw_text_transformed(px, py, text, scale, scale, 0);
 }
 
-/// Draws strokes where they were drawn.
-function demo_draw_strokes_at(strokes, w) {
-    for (var i = 0; i < array_length(strokes); i++) {
-        var a = strokes[i];
-        for (var j = 0; j + 3 < array_length(a); j += 2) {
-            draw_line_width(a[j], a[j + 1], a[j + 2], a[j + 3], w);
-            draw_circle(a[j + 2], a[j + 3], w / 2, false);
+/// The widest of `_sizes` (small to large) that the graphics card draws in time: measured once, at the start. _draw(width) draws the scene on a
+/// surface that wide and returns the surface; reading a point of it makes the graphics card finish
+function demo_best_width(_sizes, _draw)
+{
+    surface_getpixel(_draw(320), 2, 2);             // the first picture also makes the shader ready
+    var _t0 = get_timer(), _s = -1;
+    repeat (4) _s = _draw(480);
+    surface_getpixel(_s, 2, 2);
+    var _ms = (get_timer() - _t0) / 4000, _best = _sizes[0];
+    for (var _i = 1; _i < array_length(_sizes); _i++) if (_ms * sqr(_sizes[_i] / 480) < 17) _best = _sizes[_i];
+    return _best;
+}
+
+/// The scene, on a surface of its own: slow graphics cards draw it smaller
+function demo_draw_scene() {
+    var D = global.demo;
+    if (D.wide == 0) D.wide = D.shots ? 1280 : demo_best_width([480, 640, 800, 960, 1280], demo_draw_canvas);
+    demo_draw_canvas(D.wide);
+    gpu_set_tex_filter(true);
+    draw_surface_stretched(D.canvas, 0, 0, room_width, room_height);
+    gpu_set_tex_filter(false);
+}
+
+function demo_draw_canvas(w) {
+    var D = global.demo, F = D.foe, h = w * 9 / 16;
+    if (surface_exists(D.canvas) && surface_get_width(D.canvas) != w) surface_free(D.canvas);
+    if (!surface_exists(D.canvas)) D.canvas = surface_create(w, h);
+    surface_set_target(D.canvas);
+    shader_set(shd_duel);
+    shader_set_uniform_f(shader_get_uniform(shd_duel, "u_view"), 16 / 9, D.time, 0.28 * sin(D.time * 0.21), D.shake * D.shake);
+    shader_set_uniform_f(shader_get_uniform(shd_duel, "u_foe"), F.near, F.back * F.back * (3 - 2 * F.back), F.arms * F.arms * (3 - 2 * F.arms), F.broken);
+    shader_set_uniform_f(shader_get_uniform(shd_duel, "u_spell"), demo_spell_at("fire"), demo_spell_at("lightning"), D.shield_seen, demo_spell_at("vortex"));
+    shader_set_uniform_f(shader_get_uniform(shd_duel, "u_spell2"), demo_spell_at("meteor"), demo_spell_at("heal"), demo_spell_at("arcane wave"), F.rock);
+    shader_set_uniform_f(shader_get_uniform(shd_duel, "u_staff"), D.light[0], D.light[1], D.light[2], D.staff);
+    draw_primitive_begin(pr_trianglestrip);
+    draw_vertex_texture(0, 0, 0, 0);
+    draw_vertex_texture(w, 0, 1, 0);
+    draw_vertex_texture(0, h, 0, 1);
+    draw_vertex_texture(w, h, 1, 1);
+    draw_primitive_end();
+    shader_reset();
+    surface_reset_target();
+    return D.canvas;
+}
+
+/// Strokes of light. Band by band from the widest and darkest to the thin white one, on black, then added to the picture:
+/// that way nothing gets brighter where a stroke crosses itself
+function demo_draw_glow(strokes, col, power, to_x = 0, to_y = 0, gone = 0) {
+    var D = global.demo, bands = 11, b, i, j;
+    if (!surface_exists(D.glow)) D.glow = surface_create(room_width, room_height);
+    surface_set_target(D.glow);
+    draw_clear(c_black);
+    for (b = 0; b <= bands; b++) {
+        var f = b / bands, wide = lerp(64, 6, power2(f)) * (1 - 0.6 * gone);
+        draw_set_colour(b == bands ? merge_colour(col, c_white, 0.85) : merge_colour(c_black, col, f * 0.9));
+        for (i = 0; i < array_length(strokes); i++) {
+            var a = strokes[i];
+            for (j = 0; j + 1 < array_length(a); j += 2) {
+                var px = lerp(a[j], to_x, gone), py = lerp(a[j + 1], to_y, gone);
+                draw_circle(px, py, wide / 2, false);
+                if (j > 0) draw_line_width(lerp(a[j - 2], to_x, gone), lerp(a[j - 1], to_y, gone), px, py, wide);
+            }
         }
+    }
+    surface_reset_target();
+    gpu_set_blendmode(bm_add);
+    draw_surface_ext(D.glow, 0, 0, 1, 1, 0, c_white, clamp(power, 0, 1));
+    gpu_set_blendmode(bm_normal);
+}
+function power2(f) { return 1 - (1 - f) * (1 - f); }
+
+function demo_draw() {
+    var D = global.demo, i, k;
+    draw_set_font(fnt_gestures);
+    draw_clear(c_black);
+    demo_draw_scene();
+    if (D.hurt > 0) {
+        draw_set_alpha(0.35 * D.hurt);
+        draw_set_colour(#a01010);
+        draw_rectangle(0, 0, room_width, room_height, false);
+        draw_set_alpha(1);
+    }
+    // the rune flies into the staff, or fades when it was none
+    if (D.last_strokes != undefined && D.last_fade > 0 && !gestures_capture_is_drawing(D.cap)) {
+        var g = 1 - D.last_fade;
+        if (D.last_ok) demo_draw_glow(D.last_strokes, D.last_colour, 1.2 * D.last_fade + 0.3, 545, 262, D.teaching ? 0 : clamp(g * g * 1.15, 0, 0.94));
+        else demo_draw_glow(D.last_strokes, #8a8f99, D.last_fade);
+    }
+    var now = D.cap.finished ? [] : gestures_capture_strokes(D.cap);
+    if (array_length(now) > 0) demo_draw_glow(now, D.teaching ? #30ff80 : #ffb030, 1);
+    // the spell book: the runes along the bottom
+    var cnt = array_length(D.book) + (gestures_count(D.rec, DEMO_MY_RUNE) > 0 ? 1 : 0), left = D.film == undefined ? 440 : 640 - cnt * 60;
+    draw_set_halign(fa_center);
+    draw_set_valign(fa_top);
+    for (i = 0; i < cnt; i++) {
+        var lab = (i < array_length(D.book)) ? D.book[i][0] : DEMO_MY_RUNE, sp = demo_spell_of(lab), bx = left + i * 120, lit = demo_spell_at(sp[0]) > 0;
+        draw_set_alpha(lit ? 0.75 : 0.45);
+        draw_set_colour(lit ? merge_colour(c_black, sp[1], 0.4) : #070a16);
+        draw_roundrect_ext(bx + 5, 600, bx + 115, 712, 16, 16, false);
+        draw_set_alpha(1);
+        draw_set_colour(sp[1]);
+        gestures_draw_strokes(gestures_template_strokes(D.rec, lab), bx + 32, 610, 56, 56, 3);
+        demo_say(bx + 60, 676, sp[0], c_white, 0.78);
+    }
+    draw_set_halign(fa_left);
+    // what the recogniser said
+    demo_say(24, 16, D.last_text, D.last_colour, 1.25);
+    if (D.last_info != "") demo_say(26, 60, D.last_info, #c8d2ea, 0.85);
+    // life: the wizard's, and the golem's under its feet
+    for (i = 0; i < D.hp_max; i++) {
+        draw_set_colour(i < D.hp ? #ff5c8a : #30364e);
+        draw_circle(38 + i * 26, 575, 8, false);
+    }
+    if (D.foe.hp > 0 && D.foe.near > -0.6) for (i = 0; i < 4; i++) {
+        draw_set_colour(i < D.foe.hp ? #ff7a2f : #30364e);
+        draw_circle(1150 + i * 26, 575, 8, false);
+    }
+    if (D.film != undefined) return;
+    var bt = demo_buttons();
+    for (i = 0; i < array_length(bt); i++) {
+        draw_set_alpha(0.75);
+        draw_set_colour(#26345f);
+        draw_roundrect_ext(bt[i][2], bt[i][3], bt[i][2] + bt[i][4], bt[i][3] + bt[i][5], 14, 14, false);
+        draw_set_alpha(1);
+        draw_set_halign(fa_center);
+        draw_set_valign(fa_middle);
+        demo_say(bt[i][2] + bt[i][4] / 2, bt[i][3] + bt[i][5] / 2, bt[i][1], c_white, 0.85);
+        draw_set_halign(fa_left);
+        draw_set_valign(fa_top);
     }
 }

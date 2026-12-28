@@ -9,9 +9,8 @@ if (os_browser == browser_not_a_browser) exception_unhandled_handler(function(e)
     return 1;
 });
 testing = demo_switch("autotest");
-shot_step = 0;
 if (testing) test_begin();
 else {
-    var shots = demo_switch("shots");
+    var shots = demo_switch("show");
     demo_begin(shots, !shots);
 }

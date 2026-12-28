@@ -4,7 +4,7 @@ Recognise shapes that players draw with the mouse or a finger: spell runes, lett
 of several strokes. Use the 24 built-in shapes, or teach your own from a few examples. Every function starts with
 `gestures_`.
 
-![The demo: a star drawn with the mouse casts a meteor](docs/picture.png)
+![The demo: a lightning bolt drawn with a finger, against a golem of stone](docs/picture.jpg)
 
 - **Three proven recognisers:** $Q (the default), $P and $1, from the University of Washington's ACE Lab. Each compares a
   drawing with templates, so it needs no training: one example of a shape is enough to start, and three are better.
@@ -70,10 +70,14 @@ All 29 functions: [docs/API.md](docs/API.md).
 
 ## The demo
 
-Open `source/GMGestures_gml/GMGestures.yyp` and run it. A wizard holds off slimes with the spells in the book: draw a
+Open `source/GMGestures_gml/GMGestures.yyp` and run it. A wizard duels with a golem of stone. The spells are runes: draw a
 triangle for fire, lightning for lightning, a circle for a shield, a heart to heal, a spiral for a vortex and a star for a
-meteor. Draw anywhere, with the mouse or a finger. The top line shows the shape found, its similarity, its confidence and
+meteor. Draw anywhere, with the mouse or a finger. The top lines show the shape found, its similarity, its confidence and
 how long it took.
+
+The duel is worked out by one shader, `shd_duel`: no models and no pictures. In the film of it (`tools/mac/show_mac.sh`) the runes are the
+drawings a person made with a finger on a Pixel 9, from `datafiles/gestures/people.json`, recognised as they are drawn. The duel was tried on
+macOS and Windows (2026-12-28), not yet on the other platforms.
 
 Press **Teach a rune**, draw a shape of your own three times, and it becomes an arcane wave. It is saved and comes back the
 next time; **Forget** removes it.

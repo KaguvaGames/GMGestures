@@ -470,7 +470,7 @@ function test_capture() {
 function test_demo_spells() {
     // draws three recorded runes into the demo through its own input path and checks the right spells go off
     demo_begin(false);
-    repeat (900) demo_step_world(1 / 60);  // the slimes come close
+    repeat (900) demo_step_world(1 / 60);  // the golem comes out of the mist
     var D = global.demo, rec = global.test.rec, cast = [], i, want = ["triangle", "lightning", "circle"], k, j, t = 0;
     for (var w = 0; w < array_length(want); w++) {
         for (i = 0; i < array_length(rec); i++) if (rec[i].label == want[w] && !rec[i].free) break;
@@ -494,7 +494,28 @@ function test_demo_spells() {
     test_same(cast[1], "lightning", "lightning casts lightning");
     test_same(cast[2], "shield", "circle casts the shield");
     repeat (300) demo_step_world(1 / 60);
-    test_ok(D.kills > 0, "the spells hit monsters (" + string(D.kills) + ")");
+    test_same(D.hits, 2, "the fire and the lightning hit the golem");
+    test_same(D.foe.hp, 2, "and it has half its life left");
+    demo_cast("meteor");
+    repeat (70) demo_step_world(1 / 60);
+    if (os_browser == browser_not_a_browser) {
+        // the scene and its shader, to look at: gmgestures_duel.png
+        var pic = surface_create(room_width, room_height);
+        surface_set_target(pic);
+        demo_draw();
+        surface_reset_target();
+        surface_save(pic, "gmgestures_duel.png");
+        // how long the graphics card needs for the scene: reading a point makes it finish
+        var t0 = get_timer();
+        surface_set_target(pic);
+        repeat (10) demo_draw();
+        surface_reset_target();
+        surface_getpixel(pic, 5, 5);
+        test_log("SPEED drawing the duel: " + string((get_timer() - t0) / 10000) + " ms a picture, " + string(D.wide) + " wide");
+        surface_free(pic);
+    }
+    repeat (50) demo_step_world(1 / 60);
+    test_same(D.kills, 1, "a meteor ends it");
     // a scribble casts nothing
     var before2 = D.casts;
     for (i = 0; i < array_length(rec); i++) if (rec[i].label == "") break;

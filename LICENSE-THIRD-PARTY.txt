@@ -5,7 +5,9 @@ their copyright notices, conditions and disclaimers follow. GMGestures isn't mad
 universities.
 
 Everything else in this repository (the built-in shapes, the recorded test drawings, the demo) was made for it and has
-its licence (LICENSE). The demo draws only lines, circles and text: it has no pictures, sounds or fonts of its own.
+its licence (LICENSE). The demo's scene is worked out by a shader: it has no pictures, models or sounds. Its text is
+drawn with Noto Sans (Copyright 2022 The Noto Project Authors, https://github.com/notofonts/latin-greek-cyrillic), under the
+SIL Open Font License 1.1: source/GMGestures_gml/datafiles/ofl-notosans.txt. GMGestures itself doesn't need that font.
 
 
 ---- $1 Unistroke Recognizer -----------------------------------------------------------------------------------------

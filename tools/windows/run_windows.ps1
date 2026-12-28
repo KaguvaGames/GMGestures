@@ -28,10 +28,10 @@ if (-not $NoBuild) {
 }
 $save = Join-Path $env:LOCALAPPDATA 'GMGestures'
 Get-ChildItem $save -Filter 'gmgestures_*' -ErrorAction SilentlyContinue | Remove-Item -Force -Recurse
-$arg = if ($Shots) { '-shots' } else { '-autotest' }
+$arg = if ($Shots) { '-show' } else { '-autotest' }
 $p = Start-Process -FilePath $runner -ArgumentList "-game `"$bin\data.win`" -debugoutput `"$out\runner.log`" $arg" -WorkingDirectory $bin -PassThru
 if (-not $p.WaitForExit($Seconds * 1000)) { $p.Kill(); 'TIMEOUT' }
 "exit code: $($p.ExitCode)"
 Get-ChildItem $save -Filter 'gmgestures_*' -ErrorAction SilentlyContinue | Copy-Item -Destination $out -Recurse -Force
-Select-String -Path "$out\runner.log" -Pattern 'ERROR|exception|unhandled|shots done' -Context 0, 8 | Select-Object -First 4 | ForEach-Object { $_.ToString() }
+Select-String -Path "$out\runner.log" -Pattern 'ERROR|exception|unhandled|show done' -Context 0, 8 | Select-Object -First 4 | ForEach-Object { $_.ToString() }
 if (Test-Path "$out\gmgestures_log.txt") { Get-Content "$out\gmgestures_log.txt" } elseif (-not $Shots) { Get-Content "$out\runner.log" -Tail 30 }
