@@ -82,6 +82,17 @@ macOS and Windows (2026-12-28), not yet on the other platforms.
 Press **Teach a rune**, draw a shape of your own three times, and it becomes an arcane wave. It is saved and comes back the
 next time; **Forget** removes it.
 
+The round buttons at the top right, or the keys 1 to 5, open four more pages. Draw with the mouse or a finger:
+
+- **Fireworks:** the line you draw bursts into a firework of its shape over a town by the water.
+- **Letters:** capital letters become tubes of neon on a wet wall. The 26 letters are shapes the page adds itself, in `letter_strokes`.
+- **Arrows:** an arrow tilts a wooden tray, and a steel ball rolls to the gems and the goal.
+- **Pond:** draw a shape of your own three times, for example a fish. Then the pond knows it, and each one you draw swims away as a koi.
+
+The pages are in `scripts/scr_pages`, and what they share in `scripts/scr_stage`. They have no pictures either.
+They need a good graphics card. In a browser with an Intel HD Graphics 630 they ran at 8 to 14 frames a second, and the tray at 1. Not tried on phones.
+`GMGESTURES_CLIP=<name>` makes a clip of a page or of the duel unattended.
+
 The demo writes every drawing, with its strokes, the answer and the time, to `gmgestures_drawings.txt` in its save
 folder, so drawings made by people can be read back and used as tests.
 
@@ -135,16 +146,16 @@ and 32 runes drawn by a person. Fourteen checksums of the answers must be the sa
 
 | Platform | Passed | Failed |
 |---|---|---|
-| Windows 11 | 473 | 0 |
-| macOS (Apple silicon) | 473 | 0 |
-| Linux (Ubuntu, virtual machine) | 473 | 0 |
-| HTML5 (Edge, headless) | 473 | 0 |
+| Windows 11, 2027-01-01 | 475 | 0 |
+| macOS (Apple silicon), 2027-01-01 | 475 | 0 |
+| Linux (Ubuntu, virtual machine), 2027-01-01 | 475 | 0 |
+| HTML5 (Edge, headless), 2027-01-01 | 475 | 0 |
 | iOS (simulator) | 473 | 0 |
 | Android (emulator) | 473 | 0 |
 | **Pixel 9 (Android phone)** | 473 | 0 |
 | **iPhone 13** | 473 | 0 |
 
-All are VM builds of GameMaker 2024.14.4.268.
+All are VM builds of GameMaker 2024.14.4.268. The duel (2026-12-28) brought two more checks: 475 where the test was run after it.
 
 ### Drawn by a person
 

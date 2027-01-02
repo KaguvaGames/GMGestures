@@ -512,6 +512,26 @@ function test_demo_spells() {
         surface_reset_target();
         surface_getpixel(pic, 5, 5);
         test_log("SPEED drawing the duel: " + string((get_timer() - t0) / 10000) + " ms a picture, " + string(D.wide) + " wide");
+        // the other pages run too: one drawing in each, and a picture to look at
+        var _names = ["sky", "letters", "tray", "pond"], _draw = [gestures_template_strokes(D.rec, "star"), letter_strokes("A"), gestures_template_strokes(gestures_create(GESTURES_DOLLAR_Q, true), "arrow_down"), pond_fish_strokes()];
+        for (i = 0; i < 4; i++) {
+            stage_go(_names[i]);
+            repeat (_names[i] == "pond" ? 3 : 1) {
+                var _hands = clip_hand(t / 1000000, strokes_fit(_draw[i], 620, 300, 260), 0.6);
+                repeat (100) {
+                    t += 16667;
+                    var _h = clip_hand_at(_hands, t / 1000000);
+                    global.stage_page.input(_h == undefined ? 0 : _h[0], _h == undefined ? 0 : _h[1], _h != undefined, t);
+                    global.stage_page.update(1 / 60);
+                }
+            }
+            if (!surface_exists(pic)) pic = surface_create(room_width, room_height);
+            surface_set_target(pic);
+            stage_draw();
+            surface_reset_target();
+            surface_save(pic, "gmgestures_" + _names[i] + ".png");
+        }
+        stage_go("duel");
         surface_free(pic);
     }
     repeat (50) demo_step_world(1 / 60);

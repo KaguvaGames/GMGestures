@@ -5,6 +5,7 @@ uniform vec4 u_view;    // width / height, seconds, camera to the side, how hard
 uniform vec4 u_foe;     // how near the golem has come, thrown back by a hit, arms up, fallen apart (each 0..1)
 uniform vec4 u_spell;   // fire, lightning, shield, vortex: 0 off, else how far the spell is (0..1); the shield: how strong
 uniform vec4 u_spell2;  // meteor, heal, wave, the golem's rock
+uniform vec4 u_eye;     // the camera moved to the side, up and nearer, and how long its lens is
 uniform vec4 u_staff;   // the colour at the tip of the staff, and how high it is held
 
 float g_mat;
@@ -222,10 +223,10 @@ void main()
     g_foe = vec3(2.35 - 0.75 * u_foe.x, 0.0, 6.6 - 2.6 * u_foe.x + 0.7 * u_foe.y);
     vec2 s = (v_uv * 2.0 - 1.0) * vec2(u_view.x, -1.0);
     float sh = u_view.w * 0.06;
-    vec3 o = vec3(-1.55 + u_view.z + sh * sin(t * 71.0), 2.35 + sh * sin(t * 83.0), -4.5);
+    vec3 o = vec3(-1.55 + u_view.z + sh * sin(t * 71.0), 2.35 + sh * sin(t * 83.0), -4.5) + u_eye.xyz;
     vec3 look = normalize(vec3(0.45 + u_view.z * 0.4, 1.78, 3.2) - o);
     vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), look));
-    vec3 d = normalize(look * 1.75 + right * s.x + cross(look, right) * s.y);
+    vec3 d = normalize(look * u_eye.w + right * s.x + cross(look, right) * s.y);
 
     float dist = 1.5;
     float h = 1.0;
@@ -262,12 +263,15 @@ void main()
     // the sky
     float y = max(d.y, 0.0);
     vec3 sky = mix(vec3(0.20, 0.26, 0.46), vec3(0.030, 0.045, 0.13), pow(y, 0.55));
-    vec2 md = (d.xy / d.z - vec2(0.40, 0.255)) * vec2(1.0, 0.96);
+    vec3 mo = normalize(vec3(0.40, 0.255, 1.0));
+    vec3 mr = normalize(cross(vec3(0.0, 1.0, 0.0), mo));
+    vec2 md = vec2(dot(d, mr), dot(d, cross(mo, mr))) / max(dot(d, mo), 0.05);
     float disc = smoothstep(0.108, 0.102, length(md));
     sky += vec3(0.42, 0.50, 0.72) * exp(-length(md) * 4.2) * 0.62;
-    float star = step(0.9965, hash1(floor(d.xy / d.z * 130.0)));
-    sky += star * (0.4 + 0.6 * sin(t * 2.0 + 30.0 * hash1(floor(d.xy / d.z * 130.0) + 3.0))) * 0.8 * smoothstep(0.05, 0.3, d.y);
-    sky = mix(sky, vec3(0.95, 0.94, 0.86) * (0.86 + 0.14 * value2(md * 34.0)), disc);
+    vec2 sg = fract(d.xy / d.z * 130.0) - 0.5;
+    float star = step(0.9960, hash1(floor(d.xy / d.z * 130.0))) * smoothstep(0.32, 0.05, length(sg)) * 1.6;
+    sky += star * (0.55 + 0.45 * sin(t * 2.0 + 30.0 * hash1(floor(d.xy / d.z * 130.0) + 3.0))) * 0.8 * smoothstep(0.05, 0.3, d.y);
+    sky = mix(sky, vec3(0.95, 0.94, 0.86) * (0.66 + 0.24 * cloudy(md * 15.0 + 3.0) + 0.16 * value2(md * 60.0)), disc);
     float cl = cloudy(d.xz / (d.y + 0.22) * 1.2 + vec2(t * 0.02, 0.0));
     sky = mix(sky, vec3(0.20, 0.24, 0.40) + vec3(0.30, 0.34, 0.45) * exp(-length(md) * 3.0), smoothstep(0.48, 0.78, cl) * 0.72 * smoothstep(0.0, 0.12, d.y));
     // hills
@@ -294,13 +298,13 @@ void main()
         else if (m < 11.5)
         {
             vec3 q = p - g_foe;
-            float g = cloudy(q.xy * 1.9 + q.z * 1.3);
+            float g = cloudy(q.xy * 1.9 + q.z * 1.3) * 0.72 + 0.28 * cloudy(q.xy * 9.0 + q.z * 5.0);
             b = mix(vec3(0.24, 0.24, 0.27), vec3(0.50, 0.49, 0.50), g);
             b = mix(b, vec3(0.16, 0.30, 0.14), smoothstep(0.35, 0.9, n.y) * smoothstep(0.42, 0.62, g) * 0.9);
             if (m > 10.5)
             {
                 float k = abs(value2(q.xy * 3.2 + 8.0) - 0.5);
-                own = vec3(1.0, 0.33, 0.06) * smoothstep(0.045, 0.0, k) * smoothstep(0.25, -0.35, n.z) * (1.1 + 0.5 * sin(t * 2.5)) * (1.0 - g_part);
+                own = vec3(1.0, 0.33, 0.06) * (smoothstep(0.040, 0.0, k) + 0.30 * smoothstep(0.13, 0.0, k)) * smoothstep(0.25, -0.35, n.z) * (1.1 + 0.5 * sin(t * 2.5)) * (1.0 - g_part);
             }
         }
         else if (m < 12.5) { own = vec3(1.6, 0.62, 0.12) * (1.0 - g_part); }
@@ -311,17 +315,26 @@ void main()
             vec2 g = p.xz * vec2(0.85, 0.85) + 0.18 * value2(p.xz * 1.1);
             g.x += 0.5 * mod(floor(g.y), 2.0);
             vec2 e = abs(fract(g) - 0.5);
-            float gap = smoothstep(0.43, 0.49, max(e.x, e.y) + 0.10 * (value2(p.xz * 6.0) - 0.5));
+            float near = smoothstep(16.0, 5.0, dist);
+            float side = max(e.x, e.y) + 0.10 * (value2(p.xz * 6.0) - 0.5) + 0.05 * near * (value2(p.xz * 23.0) - 0.5);
+            float gap = smoothstep(0.445, 0.470, side);
             float slab = hash1(floor(g));
-            b = mix(vec3(0.24, 0.25, 0.30), vec3(0.40, 0.40, 0.44), slab) * (0.75 + 0.5 * cloudy(p.xz * 2.7));
-            float green = max(gap, smoothstep(0.50, 0.68, cloudy(p.xz * 0.55 + 4.0)));
-            b = mix(b, mix(vec3(0.05, 0.13, 0.05), vec3(0.13, 0.24, 0.08), value2(p.xz * 14.0)), green);
+            b = mix(vec3(0.24, 0.25, 0.30), vec3(0.40, 0.40, 0.44), slab) * (0.60 + 0.5 * cloudy(p.xz * 2.7) + 0.34 * near * cloudy(p.xz * 17.0));
+            b *= 1.0 - 0.60 * near * smoothstep(0.030, 0.006, abs(value2(p.xz * 2.1 + slab * 31.0) - 0.5)) * step(0.45, slab);
+            float blade = value2(vec2(p.x * 46.0, p.z * 11.0)) * 0.6 + value2(vec2(p.x * 19.0 + 7.0, p.z * 30.0)) * 0.4;
+            float green = max(gap, smoothstep(0.54, 0.62, cloudy(p.xz * 0.55 + 4.0) + 0.10 * (blade - 0.5)));
+            b = mix(b, mix(vec3(0.05, 0.13, 0.05), vec3(0.17, 0.30, 0.10), mix(0.5, smoothstep(0.25, 0.85, blade), near)), green);
+            // each slab lies a little askew, with worn edges
+            vec2 lean = vec2(hash1(floor(g) + 5.0), hash1(floor(g) + 9.0)) - 0.5;
+            vec2 worn = (e.x > e.y ? vec2(sign(fract(g.x) - 0.5), 0.0) : vec2(0.0, sign(fract(g.y) - 0.5))) * smoothstep(0.36, 0.45, side) * 0.55;
+            vec2 rough = vec2(value2(p.xz * 9.0), value2(p.xz * 9.0 + 5.0)) - 0.5;
+            n = normalize(n + vec3(lean.x * 0.16, 0.0, lean.y * 0.16) * (1.0 - green) + vec3(worn.x, 0.0, worn.y) * (1.0 - gap) + vec3(rough.x, 0.0, rough.y) * mix(0.25, 0.9, green) * near);
             float r = length(q);
             float line = smoothstep(0.05, 0.02, abs(r - 5.6)) + smoothstep(0.05, 0.02, abs(r - 5.0));
             float ang = atan(q.x, q.y) * 9.0;
             line += smoothstep(0.10, 0.04, abs(abs(r - 5.3) - 0.14 * abs(sin(ang * 1.5)))) * step(0.35, fract(ang * 0.5)) * step(abs(r - 5.3), 0.2);
             own = u_staff.rgb * min(line, 1.0) * (1.0 - green * 0.7) * (0.10 + 0.55 * u_staff.w);
-            shine = 0.25 * (1.0 - green);
+            shine = 0.35 * (1.0 - green);
             // the ground burns where the fire and the meteor struck
             float hot = max(u_spell.x > 0.42 ? 1.0 - u_spell.x : 0.0, u_spell2.x > 0.45 ? 1.4 * (1.0 - u_spell2.x) : 0.0);
             own += vec3(1.0, 0.30, 0.05) * hot * smoothstep(3.2, 0.3, length(p.xz - g_foe.xz)) * smoothstep(0.35, 0.65, value2(p.xz * 3.0 + t)) * 1.5;
@@ -392,7 +405,7 @@ void main()
                 float e = float(i) / 7.0;
                 vec3 next = mix(from, chest + vec3(0.5 * (k - 1.0), 0.2, 0.0), e) + vec3(hash1(vec2(seed, e)) - 0.5, 0.0, 0.0) * 1.5 * (1.0 - e);
                 float w = near_line(o, d, last, next, along);
-                add += (vec3(0.45, 0.60, 1.0) * 0.016 / (0.004 + w * w * 2.0) * 0.34 + vec3(0.95, 0.97, 1.0) * smoothstep(0.095, 0.03, w)) * strike * (b == 1 ? 1.0 : 0.6);
+                add += (vec3(0.45, 0.60, 1.0) * 0.030 / (0.006 + w * w * 1.6) * 0.34 + vec3(0.95, 0.97, 1.0) * 1.6 * smoothstep(0.13, 0.04, w)) * strike * (b == 1 ? 1.0 : 0.6);
                 last = next;
             }
         }
@@ -423,6 +436,7 @@ void main()
             add += vec3(0.25, 0.68, 1.0) * (pow(edge, 3.0) * 1.1 + lines * (0.16 + 0.5 * hit + 0.18 * sin(t * 3.0 + n.y * 6.0)) + 0.05) * u_spell.z * seen;
         }
     }
+    add += vec3(0.16, 0.20, 0.34) * strike * step(0.001, u_spell.y) * (dist > 34.0 ? 1.0 : 0.35);
     f = u_spell.w;
     if (f > 0.0)
     {
@@ -455,13 +469,14 @@ void main()
             float e = (f - 0.45) / 0.55;
             tt = dot(chest - o, d);
             vec3 w = o + d * tt - chest + vec3(0.0, 0.7, 0.0);
-            float big = 5.2 * pow(e, 0.45);
+            float big = 6.0 * pow(e, 0.38);
             float n1 = cloudy(w.xy * 0.85 + vec2(0.0, -t * 0.8)) * 1.3;
             float g = length(w * vec3(1.0, 1.15, 1.0)) / big + 0.8 * (n1 - 0.55);
-            add += mix(vec3(1.0, 0.22, 0.03), vec3(1.0, 0.86, 0.5), smoothstep(0.8, 0.1, g + e * 0.7)) * smoothstep(1.0, 0.3, g) * pow(1.0 - e, 1.3) * 1.7;
+            add += mix(vec3(1.0, 0.22, 0.03), vec3(1.0, 0.86, 0.5), smoothstep(0.9, 0.2, g + e * 0.6)) * smoothstep(1.0, 0.42, g) * pow(1.0 - e, 1.2) * 2.6;
+            add += vec3(1.0, 0.90, 0.72) * exp(-e * 16.0) * (0.35 + 2.0 * exp(-dot(w, w) * 0.10));
             // a ring of dust on the ground
             float gt = -o.y / min(d.y, -0.001);
-            if (d.y < 0.0) add += vec3(1.0, 0.55, 0.22) * smoothstep(0.5, 0.0, abs(length((o + d * gt).xz - g_foe.xz) - 7.0 * sqrt(e))) * (1.0 - e) * 0.7;
+            if (d.y < 0.0 && gt < dist + 0.4) add += vec3(1.0, 0.55, 0.22) * smoothstep(0.5, 0.0, abs(length((o + d * gt).xz - g_foe.xz) - 7.0 * sqrt(e))) * (1.0 - e) * 0.7;
         }
     }
     f = u_spell2.y;

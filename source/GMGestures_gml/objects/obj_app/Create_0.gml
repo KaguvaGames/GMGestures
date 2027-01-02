@@ -9,8 +9,13 @@ if (os_browser == browser_not_a_browser) exception_unhandled_handler(function(e)
     return 1;
 });
 testing = demo_switch("autotest");
+stage_go("duel");
+clip = os_browser == browser_not_a_browser ? environment_get_variable("GMGESTURES_CLIP") : "";     // a clip made unattended: scr_stage
 if (testing) test_begin();
-else {
+else if (clip != "") {
+    demo_begin(false);
+    clip_begin(clip);
+} else {
     var shots = demo_switch("show");
     demo_begin(shots, !shots);
 }

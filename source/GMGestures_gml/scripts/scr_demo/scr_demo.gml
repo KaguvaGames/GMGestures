@@ -45,7 +45,7 @@ function demo_begin(shots, use_files = false) {
         casts: 0, fizzles: 0, kills: 0, last_spell: "", last_text: "The golem wakes", last_colour: c_white,
         last_strokes: undefined, last_fade: 0, last_ok: false,
         teaching: false, teach_count: 0, drawn: 0, use_files: use_files, shots: shots, btn_down: false,
-        film: undefined,
+        film: undefined, eye: [0, 0, 0, 1.75],
     };
     global.demo = D;
     var labels = [];
@@ -444,8 +444,17 @@ function demo_draw_canvas(w) {
     if (surface_exists(D.canvas) && surface_get_width(D.canvas) != w) surface_free(D.canvas);
     if (!surface_exists(D.canvas)) D.canvas = surface_create(w, h);
     surface_set_target(D.canvas);
+    demo_draw_duel(w, h);
+    surface_reset_target();
+    return D.canvas;
+}
+
+/// The duel itself, w x h on the surface that is being drawn on
+function demo_draw_duel(w, h) {
+    var D = global.demo, F = D.foe;
     shader_set(shd_duel);
     shader_set_uniform_f(shader_get_uniform(shd_duel, "u_view"), 16 / 9, D.time, 0.28 * sin(D.time * 0.21), D.shake * D.shake);
+    shader_set_uniform_f(shader_get_uniform(shd_duel, "u_eye"), D.eye[0], D.eye[1], D.eye[2], D.eye[3]);
     shader_set_uniform_f(shader_get_uniform(shd_duel, "u_foe"), F.near, F.back * F.back * (3 - 2 * F.back), F.arms * F.arms * (3 - 2 * F.arms), F.broken);
     shader_set_uniform_f(shader_get_uniform(shd_duel, "u_spell"), demo_spell_at("fire"), demo_spell_at("lightning"), D.shield_seen, demo_spell_at("vortex"));
     shader_set_uniform_f(shader_get_uniform(shd_duel, "u_spell2"), demo_spell_at("meteor"), demo_spell_at("heal"), demo_spell_at("arcane wave"), F.rock);
@@ -457,8 +466,43 @@ function demo_draw_canvas(w) {
     draw_vertex_texture(w, h, 1, 1);
     draw_primitive_end();
     shader_reset();
-    surface_reset_target();
-    return D.canvas;
+}
+
+/// The duel for the clips (scr_stage): the scene and the runes, no words
+function demo_draw_clip() {
+    var D = global.demo;
+    demo_draw_duel(STAGE_W, STAGE_H);
+    if (D.hurt > 0) {
+        draw_set_alpha(0.25 * D.hurt);
+        draw_set_colour(#a01010);
+        draw_rectangle(0, 0, STAGE_W, STAGE_H, false);
+        draw_set_alpha(1);
+    }
+    if (D.last_strokes != undefined && D.last_fade > 0 && !gestures_capture_is_drawing(D.cap)) {
+        // the rune flies into the tip of the staff
+        var g = clamp(sqr(1 - D.last_fade) * 1.15, 0, 0.96), pts = strokes_spread(D.last_strokes, 260), tip = demo_tip();
+        for (var i = 0; i < array_length(pts); i += 2) {
+            pts[i] = lerp(pts[i], tip[0], g);
+            pts[i + 1] = lerp(pts[i + 1], tip[1], g);
+        }
+        ink_draw(pts, D.last_colour, 0.35 + 1.1 * D.last_fade, D.time, 1 - 0.5 * g);
+    }
+    var now = D.cap.finished ? [] : gestures_capture_strokes(D.cap);
+    if (array_length(now) > 0) ink_draw(strokes_spread(now, clamp(D.cap.count * 4, 30, 420)), #ffb040, 1, D.time);
+    sparks_draw();
+}
+
+/// Where the tip of the staff is in the picture
+function demo_tip() { return demo_place(-1.02, 2.42 + 0.42 * global.demo.staff, 0.62 + 0.25 * global.demo.staff); }
+
+/// Where a point of the duel is in the picture: the camera of shd_duel
+function demo_place(x3, y3, z3) {
+    var D = global.demo, side = 0.28 * sin(D.time * 0.21), ox = -1.55 + side + D.eye[0], oy = 2.35 + D.eye[1], oz = -4.5 + D.eye[2];
+    var lx = 0.45 + side * 0.4 - ox, ly = 1.78 - oy, lz = 3.2 - oz, l = sqrt(lx * lx + ly * ly + lz * lz);
+    lx /= l; ly /= l; lz /= l;
+    var rl = sqrt(lx * lx + lz * lz), rx = lz / rl, rz = -lx / rl, ux = ly * rz, uy = lz * rx - lx * rz, uz = -ly * rx;
+    var px = x3 - ox, py = y3 - oy, pz = z3 - oz, deep = px * lx + py * ly + pz * lz;
+    return [STAGE_W / 2 + STAGE_H / 2 * D.eye[3] * (px * rx + pz * rz) / deep, STAGE_H / 2 - STAGE_H / 2 * D.eye[3] * (px * ux + py * uy + pz * uz) / deep];
 }
 
 /// Strokes of light. Band by band from the widest and darkest to the thin white one, on black, then added to the picture:
